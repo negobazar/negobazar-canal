@@ -27,7 +27,7 @@ for c in chats:
 lista.sort(key=lambda x: -x[2])
 print("sin catalogo:", len(lista))
 for cid, nom, ts, textos in lista:
-    print(f"- {nom[:22]:22} {cid.split('@')[0]} {time.strftime('%d/%m %H:%M', time.gmtime(ts-10800))} | {' / '.join(textos)[:140]}")
+    print(f"- ...{cid.split('@')[0][-4:]} {time.strftime('%d/%m %H:%M', time.gmtime(ts-10800))}")
 if os.environ.get("ENVIAR") == "1":
     msg = os.environ.get("MENSAJE", "")
     for cid, nom, ts, textos in lista:
@@ -35,4 +35,4 @@ if os.environ.get("ENVIAR") == "1":
         if msg: post("/messages/text", {"to": cid, "body": msg.replace("{nombre}", n).replace("  ", " ").replace(" !", "!")})
         time.sleep(2)
         r = post("/messages/document", {"to": cid, "media": CAT, "filename": "Catalogo-Negobazar.pdf", "caption": "📒 Catálogo mayorista Negobazar — precios sujetos a stock. Compra mínima $750.000."})
-        print("enviado", cid.split("@")[0], str(r)[:60]); time.sleep(5)
+        print("enviado ...", cid.split("@")[0][-4:], str(r)[:60]); time.sleep(5)
