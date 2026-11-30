@@ -1,0 +1,28 @@
+name: WhatsApp - difusion canales + cupon a contactos
+on:
+  workflow_dispatch:
+    inputs:
+      modo: {description: "interesados | todos", default: "interesados"}
+      enviar: {default: '0'}
+      excluir: {default: ''}
+      max: {default: '250'}
+permissions: { contents: write }
+concurrency: { group: difusion-canales }
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install requests
+      - run: git fetch -q origin difusion-estado && git show FETCH_HEAD:enviados.txt > enviados.txt || touch enviados.txt
+      - env: { WT: "${{ secrets.WHAPI_TOKEN }}", ENVIAR: "${{ inputs.enviar }}", EXCLUIR: "${{ inputs.excluir }}", MAX: "${{ inputs.max }}" }
+        run: python3 tools/difusion_canales.py "${{ inputs.modo }}" | tee res.txt
+      - if: always()
+        run: |
+          mkdir -p o && cp res.txt o/ && cd o && git init -q && git checkout -q -b diag-res && git -c user.name=b -c user.email=b@x add . && git -c user.name=b -c user.email=b@x commit -qm r
+          git push -fq https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:diag-res
+      - if: always() && inputs.enviar == '1'
+        run: |
+          mkdir -p e && cp enviados.txt e/ && cd e && git init -q && git checkout -q -b difusion-estado && git -c user.name=b -c user.email=b@x add . && git -c user.name=b -c user.email=b@x commit -qm e
+          git push -fq https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:difusion-estado
