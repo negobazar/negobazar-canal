@@ -1,0 +1,11 @@
+name: Bot - version
+on: workflow_dispatch
+permissions: { contents: write }
+jobs:
+  v:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p /tmp/o && curl -s -m 60 https://bot-negobazar.negobazar.deno.net/diag | head -c 600 > /tmp/o/version.txt; cd /tmp/o && git init -q && git checkout -q -b diag-res
+          git -c user.name=bot -c user.email=bot@x add . && git -c user.name=bot -c user.email=bot@x commit -qm v
+          git push -fq https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:diag-res
