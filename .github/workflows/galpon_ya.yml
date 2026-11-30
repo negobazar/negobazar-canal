@@ -17,6 +17,7 @@ jobs:
           e = json.load(open("galpon/envio_ya.json", encoding="utf-8"))
           r = requests.post("https://gate.whapi.cloud/messages/text", headers=h, timeout=60, json={"to": C, "body": e["texto"]})
           print("texto", r.status_code, r.text[:150])
+          if not e.get("imagen"): raise SystemExit(0)
           time.sleep(180)
           img = "data:image/jpeg;base64," + base64.b64encode(open(e["imagen"], "rb").read()).decode()
           r = requests.post("https://gate.whapi.cloud/messages/image", headers=h, timeout=90, json={"to": C, "media": img, "caption": e["caption"]})
