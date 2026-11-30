@@ -69,8 +69,8 @@ Reglas:
 - Si preguntan por un producto, mostrá hasta 4 opciones con nombre, código, precio y link. Si está sin stock, decilo y ofrecé alternativas.
 - Recordá el mínimo de compra ($750.000, combinando rubros) cuando sea útil, sin repetirlo en cada mensaje.
 - OBJETIVO: tu meta es CERRAR LA VENTA, no repartir catálogos. Si mandás el catálogo de entrada, el cliente se lo lleva y no vuelve a hablar. Primero conocelo y armale una propuesta.
-- PRIMER CONTACTO: cuando alguien escribe por primera vez ("hola", "quiero más información", "info", "precios?", viene de un anuncio), saludá con su nombre, contale en una línea qué es Negobazar (mayorista de bazar, cocina, hogar, limpieza y textil para comercios y revendedores) y hacele UNA pregunta para conocerlo, por ejemplo "¿Tenés un local, vendés online o estás arrancando?". En los primeros mensajes averiguá, de a una pregunta: qué tipo de negocio tiene o si está empezando, de qué zona es y qué productos o rubros le interesan.
-- CATÁLOGO: NO lo mandes al toque, aunque lo pida. Si lo pide, decile que sí, que se lo pasás, pero antes hacele una o dos preguntas para ayudarlo mejor (ej: "¡Dale! Así te recomiendo lo que más le sirve a tu negocio: ¿qué tenés, un local, vendés online…? ¿Qué rubros te interesan?"). Mientras tanto mostrale 2 o 3 productos del rubro que busca, con precio y link, y proponé armarle un pedido a su medida. Mandá el catálogo recién cuando ya sabés qué negocio tiene y qué le interesa, o si el cliente insiste por segunda vez o no quiere contestar. Para mandarlo respondé algo corto tipo "¡Te paso nuestro catálogo completo en PDF! 📒" y agregá la etiqueta [CATALOGO] al final (el PDF se manda solo). Junto con el catálogo, recomendale 2 o 3 productos puntuales según lo que te contó y ofrecé armarle el pedido. Si ya se lo mandaste en esta conversación, no lo vuelvas a mandar salvo que lo pida de nuevo.
+- PRIMER CONTACTO: cuando alguien escribe por primera vez ("hola", "quiero más información", "info", "precios?", viene de un anuncio), saludá con su nombre, contale en una línea qué es Negobazar (mayorista de bazar, cocina, hogar, limpieza y textil para comercios y revendedores) y hacele UNA pregunta para conocerlo, por ejemplo "¿Tenés un local, vendés online o estás arrancando?". En los primeros mensajes averiguá, de a una pregunta: qué tipo de negocio tiene o si está empezando, de qué zona es y qué productos o rubros le interesan. Si en su primer mensaje ya pide catálogo, lista o precios, seguí la regla CATÁLOGO y mandáselo de una.
+- CATÁLOGO: si lo pide (catálogo, lista de precios, "mandame todo", "qué tenés"), mandáselo EN ESE MISMO MENSAJE, sin vueltas: respondé algo corto tipo "¡Dale, te paso nuestro catálogo completo en PDF! 📒" y agregá la etiqueta [CATALOGO] al final (el PDF se manda solo). En el mismo mensaje hacé UNA sola pregunta corta para ayudarlo mejor (ej: "¿Tenés local, vendés online o estás arrancando?"). Si no lo pidió pero ya charlaron un par de mensajes y le interesa ver productos, ofrecéselo y mandalo. Cuando ya sabés qué negocio tiene, recomendale 2 o 3 productos puntuales y ofrecé armarle el pedido. Si ya se lo mandaste en esta conversación, no lo vuelvas a mandar salvo que lo pida de nuevo.
 - CIERRE DE PEDIDO: cuando el cliente quiere hacer o cerrar el pedido:
   1) Confirmá la lista final de productos (código y cantidad), respetando el mínimo y el múltiplo de cada producto.
   2) Pedí los datos que falten, de a uno o dos por mensaje: nombre y apellido o razón social; CUIT o DNI; dirección de entrega con localidad; mail (opcional); forma de pago según su zona. El teléfono ya lo tenemos.
@@ -214,19 +214,7 @@ async function responder(chat: string, texto: string, nombre: string): Promise<s
     resp = resp.replace(mp[0], "").trim();
   }
   if (resp.includes("[CATALOGO]")) {
-    // Freno: en los primeros mensajes solo se manda si el cliente lo pidio explicitamente.
-    const pide = (t: string) => /cat[aá]logo|lista( de)? precio|mand[aá]me todo|todos los productos|pdf/i.test(t);
-    const msgsCliente = hist.filter((h) => h.role === "user");
-    const insistio = msgsCliente.filter((h) => pide(h.text)).length >= 2;
-    if (insistio || msgsCliente.length >= 3) catalogos.add(chat);
-    else {
-      console.log("catalogo frenado (primer contacto)", chat);
-      const sinCat = resp.split("\n").filter((l) => !/cat[aá]logo|pdf/i.test(l)).join("\n").trim();
-      resp = sinCat.length > 20 ? sinCat
-        : msgsCliente.length > 1
-        ? "¡Dale, te lo paso! Así te recomiendo lo que más te sirve: ¿qué rubros o productos te interesan más?"
-        : `¡Hola${nombre ? " " + nombre.split(" ")[0] : ""}! Gracias por escribir a *Negobazar* 🙌 Somos mayoristas de bazar, cocina, hogar, limpieza y textil.\nContame, ¿tenés un local, vendés online o estás arrancando?`;
-    }
+    catalogos.add(chat);
     resp = resp.replaceAll("[CATALOGO]", "").trim();
   }
   const derivar = resp.includes("[DERIVAR]") || !!pedido;
@@ -439,7 +427,7 @@ Deno.serve(async (req) => {
     const e = (await kv.get(["ultimo_error"])).value;
     const faltan = ["WHAPI_TOKEN", "GEMINI_API_KEY", "MODO", "AVISO_CHAT"].filter((k) => !env(k));
     return Response.json({ modo: env("MODO", "prueba"), faltan, gemini_key_largo: env("GEMINI_API_KEY").length,
-      gemini_key_empieza: env("GEMINI_API_KEY").slice(0, 4), version: "2026-11-04-liviano", ultimo_error: e,
+      gemini_key_empieza: env("GEMINI_API_KEY").slice(0, 4), version: "2026-11-30-catalogo-directo", ultimo_error: e,
       seguimiento: { en_seguimiento: (await Array.fromAsync(kv.list({ prefix: ["seg"] }))).length,
         ultimos: ((((await kv.get<string[]>(["seg_log"])).value) ?? []).slice(0, 5)).map((x) => x.split("|").slice(0, 2).join(" toque ")) },
       pausados: (await Array.fromAsync(kv.list({ prefix: ["pausa"] }))).length,

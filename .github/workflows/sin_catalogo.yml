@@ -1,0 +1,20 @@
+name: Bot - interesados sin catalogo
+on:
+  workflow_dispatch:
+    inputs:
+      dias: { default: '14' }
+      enviar: { default: '0' }
+      excluir: { default: '' }
+      mensaje: { default: '' }
+permissions: { contents: write }
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env: { WT: "${{ secrets.WHAPI_TOKEN }}", DIAS: "${{ inputs.dias }}", ENVIAR: "${{ inputs.enviar }}", EXCLUIR: "${{ inputs.excluir }}", MENSAJE: "${{ inputs.mensaje }}" }
+        run: python3 tools/sin_catalogo.py | tee /tmp/res.txt
+      - run: |
+          mkdir -p /tmp/o && cp /tmp/res.txt /tmp/o/sin_catalogo.txt && cd /tmp/o && git init -q && git checkout -q -b diag-res
+          git -c user.name=bot -c user.email=bot@x add . && git -c user.name=bot -c user.email=bot@x commit -qm res
+          git push -fq https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:diag-res
