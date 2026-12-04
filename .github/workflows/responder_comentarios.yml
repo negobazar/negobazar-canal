@@ -1,0 +1,16 @@
+name: Responder comentarios viejos con palabra clave
+on:
+  workflow_dispatch:
+    inputs:
+      modo: {default: "ver"}
+env:
+  FB_PAGE_ID: "100119982130545"
+  IG_USER_ID: "17841446090928334"
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests
+      - env: {META_TOKEN: "${{ secrets.META_TOKEN }}"}
+        run: python tools/responder_comentarios.py ${{ inputs.modo }}
