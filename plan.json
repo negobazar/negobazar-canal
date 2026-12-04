@@ -1,0 +1,36 @@
+{
+ "publico": "minorista",
+ "palabra": "CANAL",
+ "resumen": "Presentación de botellas deportivas de acero con sorbete y manija de goma en distintos colores.",
+ "cortar": [],
+ "hook": [
+  "BOTELLAS",
+  "para entrenar"
+ ],
+ "textos": [
+  {
+   "desde": 10,
+   "hasta": 15,
+   "lineas": [
+    "Super deportivas",
+    "con sorbete"
+   ]
+  },
+  {
+   "desde": 38,
+   "hasta": 46,
+   "lineas": [
+    "Showroom abierto",
+    "Parque Avellaneda"
+   ]
+  }
+ ],
+ "cta_chico": "y te sumamos al canal",
+ "portada": [
+  "BOTELLAS",
+  "DEPORTIVAS",
+  "ideales para el gimnasio"
+ ],
+ "portada_segundo": 11,
+ "caption": "¡Llevá tus botellas favoritas para entrenar! 💧\n\nSin mínimo de compra.\nRetirá en nuestro showroom de White 2075, Parque Avellaneda (CABA).\n\nComentá CANAL y te pasamos toda la info para enterarte de las promos antes que nadie.\n\n#negobazar #bazar #hogar #decohogar #cocina #renovatucasa #parqueavellaneda #showroom"
+}
