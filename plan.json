@@ -1,0 +1,40 @@
+{
+ "publico": "minorista",
+ "palabra": "CANAL",
+ "resumen": "Recorrido por el depósito mostrando productos de bazar para revender o renovar el hogar sin minimo de compra",
+ "cortar": [
+  [
+   16,
+   35
+  ]
+ ],
+ "hook": [
+  "¿EMPRENDÉS?",
+  "Renová tu casa sin mínimo"
+ ],
+ "textos": [
+  {
+   "desde": 54,
+   "hasta": 58,
+   "lineas": [
+    "Bazar y Deco"
+   ]
+  },
+  {
+   "desde": 84,
+   "hasta": 88,
+   "lineas": [
+    "Tuppers y Vasos"
+   ]
+  }
+ ],
+ "cta_chico": "y te pasamos la web",
+ "portada": [
+  "BAZAR",
+  "Y DECO",
+  "Sin mínimo de compra"
+ ],
+ "portada_segundo": 55,
+ "caption": "¿Querés empezar a emprender o renovar tu casa? 🏡\n\nTenemos miles de productos de bazar, cocina y hogar para vos.\n\nSin mínimo de compra 🛍️\nRetirás directamente por nuestro showroom en Parque Avellaneda (CABA).\n\nComentá CANAL y te pasamos toda la info para hacer tu pedido.\n\n#negobazar #bazar #hogar #decohogar #cocina #renovatucasa #parqueavellaneda #showroom",
+ "cortar_explicacion": "Se eliminó el segmento donde se habla exclusivamente del canal mayorista y su monto mínimo, ya que el video corresponde al canal minorista."
+}
