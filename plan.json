@@ -1,0 +1,36 @@
+{
+ "publico": "minorista",
+ "palabra": "CANAL",
+ "resumen": "Muestra pava eléctrica con corte mate en colores verde y gris en el showroom",
+ "cortar": [],
+ "hook": [
+  "REGALOS DE NAVIDAD",
+  "Mirá estas pavas eléctricas"
+ ],
+ "textos": [
+  {
+   "desde": 5,
+   "hasta": 8,
+   "lineas": [
+    "Con corte mate",
+    "Hermosos colores"
+   ]
+  },
+  {
+   "desde": 11,
+   "hasta": 14,
+   "lineas": [
+    "Verde agua o gris",
+    "Ideales para regalar"
+   ]
+  }
+ ],
+ "cta_chico": "y te mandamos toda la info",
+ "portada": [
+  "PAVA",
+  "ELECTRICA",
+  "Ideal para regalar esta Navidad"
+ ],
+ "portada_segundo": 16,
+ "caption": "¡Renová tu cocina para estas Fiestas! 🎄 Tenemos estas pavas eléctricas con corte mate en color verde y gris que son un fuego 🔥\n\nPedilas sin mínimo de compra y retiralas por nuestro showroom en Parque Avellaneda (CABA) 📍\n\nComentá CANAL y te pasamos toda la info por mensaje privado 💬\n\n#negobazar #bazar #hogar #decohogar #cocina #renovatucasa #parqueavellaneda #showroom"
+}
