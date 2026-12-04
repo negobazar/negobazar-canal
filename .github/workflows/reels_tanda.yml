@@ -44,37 +44,45 @@ jobs:
           git fetch -q origin reels-estado 2>/dev/null && git show FETCH_HEAD:hechos_reels.txt > hechos_reels.txt 2>/dev/null || touch hechos_reels.txt
           for x in ${{ inputs.ya_publicados }}; do echo "$x" >> hechos_reels.txt; done
           ultimo=0
+          # Meta baja el video desde GitHub; si el archivo es recién subido falla. Por eso: edito el video k
+          # y recién ahí publico el k-1 (que ya lleva varios minutos subido).
+          publicar() {  # $1=ID $2=RAW $3=DUR $4=caption_file $5=k
+            local ID=$1 RAW=$2 DUR=$3 CAP=$4 K=$5 ok=1
+            ahora=$(date +%s); espera=$(( ultimo + PAUSA*60 - ahora )); [ $ultimo -gt 0 ] && [ $espera -gt 0 ] && sleep $espera
+            if [ "${DUR:-0}" -lt 8 ]; then echo "::warning::$ID quedó de ${DUR}s, no lo publico"; echo "$ID" >> fallidos.txt; return; fi
+            for intento in 1 2 3; do
+              if [ "$HC" -gt 0 ] && [ $((K % HC)) -eq 0 ] && [ "$DUR" -le 60 ]; then
+                echo "Video $K ($ID) -> HISTORIA (${DUR}s) intento $intento"; python tools/meta_publicar.py historia "$RAW/reel.mp4" 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
+              elif [ $intento -eq 1 ]; then
+                echo "Video $K ($ID) -> REEL (${DUR}s)"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat $CAP)" --portada "$RAW/portada.jpg" 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
+              else
+                echo "Video $K ($ID) -> REEL sin portada intento $intento"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat $CAP)" 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
+              fi
+              grep -q "IG listo" pub.log && ok=0   # si IG salió, no reintento (evita duplicados)
+              [ $ok -eq 0 ] && break; sleep 120
+            done
+            ultimo=$(date +%s)
+            if [ $ok -eq 0 ]; then
+              echo "$ID" >> publicados.txt
+              rm -rf e && mkdir e && cat hechos_inicial.txt publicados.txt > e/hechos_reels.txt
+              (cd e && git init -q && git config user.name bot && git config user.email bot@x && git add . && git commit -qm h && git push -fq "https://x-access-token:$GH@github.com/$REPO" HEAD:reels-estado)
+            else echo "$ID" >> fallidos.txt; echo "::warning::no se pudo publicar $ID"; fi
+          }
+          cp hechos_reels.txt hechos_inicial.txt; touch publicados.txt
+          prev=""
           for k in $(seq 1 $N); do
             rm -rf out; export GITHUB_OUTPUT=$PWD/turno_out.txt; : > $GITHUB_OUTPUT
             python reels/turno.py hechos_reels.txt out || { echo "::warning::fallo la edicion del video $k"; continue; }
-            grep -q "hay=si" $GITHUB_OUTPUT || { echo "No hay mas videos pendientes"; break; }
+            if ! grep -q "hay=si" $GITHUB_OUTPUT; then echo "No hay mas videos pendientes"; break; fi
             ID=$(grep '^id=' $GITHUB_OUTPUT | cut -d= -f2)
-            # IG rechaza archivos pesados: lo dejo liviano (<~35 MB) y con faststart
+            echo "$ID" >> hechos_reels.txt   # local: no volver a agarrarlo en esta tanda
             ffmpeg -v error -y -i out/reel.mp4 -c:v libx264 -preset veryfast -crf 23 -maxrate 4500k -bufsize 9000k -pix_fmt yuv420p -c:a aac -b:a 128k -ar 44100 -movflags +faststart out/liviano.mp4 && mv out/liviano.mp4 out/reel.mp4
-            ls -la out/reel.mp4
-            (cd out && rm -f filtro.txt && git init -q -b reels-media && git config user.name negobazar-bot && git config user.email bot@negobazar && git add -A && git commit -qm "reel $ID" && git push -fq "https://x-access-token:$GH@github.com/$REPO" reels-media)
-            RAW="https://raw.githubusercontent.com/$REPO/reels-media/$(git -C out rev-parse HEAD)"
+            (cd out && rm -f filtro.txt && git init -q -b r && git config user.name negobazar-bot && git config user.email bot@negobazar && git add -A && git commit -qm "reel $ID" && git push -fq "https://x-access-token:$GH@github.com/$REPO" HEAD:refs/heads/rm-$ID)
+            RAW="https://raw.githubusercontent.com/$REPO/rm-$ID"
             DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/reel.mp4 | cut -d. -f1)
-            # respeto la pausa desde la publicacion anterior
-            ahora=$(date +%s); espera=$(( ultimo + PAUSA*60 - ahora )); [ $ultimo -gt 0 ] && [ $espera -gt 0 ] && sleep $espera
-            # espero que GitHub sirva el archivo nuevo antes de pasárselo a IG
-            for t in 1 2 3 4 5 6; do curl -sfI "$RAW/reel.mp4" >/dev/null && break; sleep 20; done
-            ok=1
-            for intento in 1 2 3; do
-              if [ "$HC" -gt 0 ] && [ $((k % HC)) -eq 0 ] && [ "${DUR:-99}" -le 60 ]; then
-                echo "Video $k ($ID) -> HISTORIA (${DUR}s) intento $intento"; python tools/meta_publicar.py historia "$RAW/reel.mp4" --archivo out/reel.mp4 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
-              elif [ $intento -eq 1 ]; then
-                echo "Video $k ($ID) -> REEL (${DUR}s)"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" --archivo out/reel.mp4 --portada "$RAW/portada.jpg" 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
-              else
-                echo "Video $k ($ID) -> REEL sin portada intento $intento"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" --archivo out/reel.mp4 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
-              fi
-              grep -q "IG listo" pub.log && ok=0   # si IG salió, no reintento (evita duplicados)
-              [ $ok -eq 0 ] && break; sleep 90
-            done
-            ultimo=$(date +%s)
-            echo "$ID" >> hechos_reels.txt   # local: así no lo vuelve a agarrar en esta tanda
-            if [ $ok -eq 0 ]; then
-              rm -rf e && mkdir e && { if [ -s fallidos.txt ]; then grep -vxF -f fallidos.txt hechos_reels.txt; else cat hechos_reels.txt; fi; } > e/hechos_reels.txt
-              (cd e && git init -q && git config user.name bot && git config user.email bot@x && git add . && git commit -qm h && git push -fq "https://x-access-token:$GH@github.com/$REPO" HEAD:reels-estado)
-            else echo "$ID" >> fallidos.txt; echo "::warning::no se pudo publicar $ID"; fi
+            cp out/caption.txt cap_$k.txt
+            [ -n "$prev" ] && publicar $prev
+            prev="$ID $RAW $DUR cap_$k.txt $k"
           done
+          [ -n "$prev" ] && { sleep 300; publicar $prev; }
+          echo "Publicados: $(wc -l < publicados.txt)"; [ -s fallidos.txt ] && { echo "Fallidos:"; cat fallidos.txt; }
