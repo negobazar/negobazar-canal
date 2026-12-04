@@ -1,0 +1,65 @@
+name: Reels propios - tanda (varios videos seguidos)
+
+# Publica de una los videos pendientes del Drive, uno cada N minutos.
+# Cada "historias_cada" videos, uno va como historia de IG en vez de reel (solo si dura <= 60 s).
+on:
+  workflow_dispatch:
+    inputs:
+      cantidad: {default: "18"}
+      pausa_min: {default: "10"}
+      historias_cada: {description: "0 = nunca; 3 = uno de cada 3 va como historia", default: "3"}
+
+concurrency:
+  group: reels-propios
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  FB_PAGE_ID: "100119982130545"
+  IG_USER_ID: "17841446090928334"
+
+jobs:
+  tanda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q requests gdown faster-whisper numpy
+      - name: Publicar en tanda
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+          GH: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          N: ${{ inputs.cantidad }}
+          PAUSA: ${{ inputs.pausa_min }}
+          HC: ${{ inputs.historias_cada }}
+        run: |
+          set +e
+          git fetch -q origin reels-estado 2>/dev/null && git show FETCH_HEAD:hechos_reels.txt > hechos_reels.txt 2>/dev/null || touch hechos_reels.txt
+          ultimo=0
+          for k in $(seq 1 $N); do
+            rm -rf out; export GITHUB_OUTPUT=$PWD/turno_out.txt; : > $GITHUB_OUTPUT
+            python reels/turno.py hechos_reels.txt out || { echo "::warning::fallo la edicion del video $k"; continue; }
+            grep -q "hay=si" $GITHUB_OUTPUT || { echo "No hay mas videos pendientes"; break; }
+            ID=$(grep '^id=' $GITHUB_OUTPUT | cut -d= -f2)
+            (cd out && rm -f filtro.txt && git init -q -b reels-media && git config user.name negobazar-bot && git config user.email bot@negobazar && git add -A && git commit -qm "reel $ID" && git push -fq "https://x-access-token:$GH@github.com/$REPO" reels-media)
+            RAW="https://raw.githubusercontent.com/$REPO/reels-media/$(git -C out rev-parse HEAD)"
+            DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/reel.mp4 | cut -d. -f1)
+            # respeto la pausa desde la publicacion anterior
+            ahora=$(date +%s); espera=$(( ultimo + PAUSA*60 - ahora )); [ $ultimo -gt 0 ] && [ $espera -gt 0 ] && sleep $espera
+            if [ "$HC" -gt 0 ] && [ $((k % HC)) -eq 0 ] && [ "${DUR:-99}" -le 60 ]; then
+              echo "Video $k ($ID) -> HISTORIA (${DUR}s)"; python tools/meta_publicar.py historia "$RAW/reel.mp4"; ok=$?
+            else
+              echo "Video $k ($ID) -> REEL (${DUR}s)"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" --portada "$RAW/portada.jpg"; ok=$?
+            fi
+            ultimo=$(date +%s)
+            if [ $ok -eq 0 ]; then
+              echo "$ID" >> hechos_reels.txt
+              rm -rf e && mkdir e && cp hechos_reels.txt e/ && (cd e && git init -q && git config user.name bot && git config user.email bot@x && git add . && git commit -qm h && git push -fq "https://x-access-token:$GH@github.com/$REPO" HEAD:reels-estado)
+            else echo "::warning::no se pudo publicar $ID"; fi
+          done
