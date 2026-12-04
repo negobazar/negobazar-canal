@@ -1,0 +1,39 @@
+{
+ "publico": "minorista",
+ "palabra": "CANAL",
+ "resumen": "Presentacion de toda la linea de productos Hudson disponibles en el showroom de Parque Avellaneda",
+ "cortar": [
+  [
+   0,
+   0.8
+  ]
+ ],
+ "hook": [
+  "RENOVÁ TU",
+  "COCINA HOY"
+ ],
+ "textos": [
+  {
+   "desde": 2.0,
+   "hasta": 9.0,
+   "lineas": [
+    "Línea Hudson completa"
+   ]
+  },
+  {
+   "desde": 28.0,
+   "hasta": 34.0,
+   "lineas": [
+    "Todo en teflón y granito"
+   ]
+  }
+ ],
+ "cta_chico": "y te pasamos la info",
+ "portada": [
+  "TODA LA",
+  "LÍNEA",
+  "Hudson para tu casa"
+ ],
+ "portada_segundo": 4.0,
+ "caption": "¿Querés renovar la cocina de tu casa o empezar a revender? Vení a conocer todo lo que tenemos de Hudson en nuestro showroom 🍳\n\nSin mínimo de compra, pedís por la web y retirás en White 2075, Parque Avellaneda (CABA).\n\nComentá «CANAL» y te pasamos toda la info.\n\n#negobazar #bazar #hogar #decohogar #cocina #renovatucasa #parqueavellaneda #showroom"
+}
