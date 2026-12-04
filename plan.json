@@ -1,0 +1,35 @@
+{
+ "publico": "minorista",
+ "palabra": "CANAL",
+ "resumen": "Presentación de rascadores para gatos disponibles para comprar por menor en el showroom.",
+ "cortar": [],
+ "hook": [
+  "REGALO PARA MICHI",
+  "Mirá estos rascadores"
+ ],
+ "textos": [
+  {
+   "desde": 18,
+   "hasta": 24,
+   "lineas": [
+    "Súper precio"
+   ]
+  },
+  {
+   "desde": 65,
+   "hasta": 67,
+   "lineas": [
+    "White 2075",
+    "Parque Avellaneda"
+   ]
+  }
+ ],
+ "cta_chico": "y vení a retirarlo",
+ "portada": [
+  "REGALO",
+  "PARA MICHI",
+  "Rascadores"
+ ],
+ "portada_segundo": 6,
+ "caption": "¡Sorprendé a tu michi esta Navidad con los mejores rascadores! 🐱\n\nNo te pierdas estos modelos super cómodos para que puedan descansar y jugar.\n\nComprá sin mínimo en pedidos.negobazar.com.ar o retiralo directamente por nuestro showroom en White 2075, Parque Avellaneda.\n\nComentá «CANAL» y te pasamos toda la info.\n\n#negobazar #bazar #hogar #decohogar #cocina #renovatucasa #parqueavellaneda #showroom"
+}
