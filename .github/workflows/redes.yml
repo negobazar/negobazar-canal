@@ -4,7 +4,7 @@ name: Redes - publicar en Instagram y Facebook de NegoBazar
 on:
   schedule:
     - cron: "33 15 * * *"
-    - cron: "3 21 * * *"
+    # - cron: "3 21 * * *"   # reel de HeyGen: PAUSADO (dic 2026), ahora van los reels propios (reels_propios.yml)
   workflow_dispatch:
     inputs:
       momento: {description: "manana | mediodia | tarde | reel | noche (vacio = segun la hora)", default: ""}

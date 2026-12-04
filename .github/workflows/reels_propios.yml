@@ -1,0 +1,61 @@
+name: Reels propios - editar videos del Drive y publicar en @negobazar
+
+# Toma los videos que David sube a la carpeta del Drive "1 - Subí acá los videos",
+# los edita (cortes, hook, textos, subtítulos amarillos, CTA, portada) y los publica.
+# Horarios Argentina: 13:47 y 19:03 (un video por turno; si no hay videos nuevos no hace nada).
+on:
+  schedule:
+    - cron: "47 16 * * *"
+    - cron: "3 22 * * *"
+  workflow_dispatch:
+    inputs:
+      prueba: {description: "si = solo editar y dejarlo en la rama reels-prueba, sin publicar", default: "si"}
+
+concurrency:
+  group: reels-propios
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  FB_PAGE_ID: "100119982130545"      # NegoBazar
+  IG_USER_ID: "17841446090928334"    # @negobazar
+
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && pip install -q requests gdown faster-whisper numpy
+      - name: Videos ya publicados
+        run: git fetch -q origin reels-estado 2>/dev/null && git show FETCH_HEAD:hechos_reels.txt > hechos_reels.txt 2>/dev/null || touch hechos_reels.txt
+      - name: Editar el próximo video
+        id: turno
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python reels/turno.py hechos_reels.txt out
+      - name: Subir el reel editado (rama pública para que Instagram lo descargue)
+        if: steps.turno.outputs.hay == 'si'
+        id: subir
+        run: |
+          RAMA=${{ (github.event_name == 'workflow_dispatch' && inputs.prueba == 'si') && 'reels-prueba' || 'reels-media' }}
+          echo "rama=$RAMA" >> $GITHUB_OUTPUT
+          cd out && rm -f filtro.txt && git init -q -b $RAMA && git config user.name negobazar-bot && git config user.email bot@negobazar
+          git add -A && git commit -qm "reel ${{ steps.turno.outputs.id }}" && git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" $RAMA
+      - name: Publicar en Instagram y Facebook
+        if: steps.turno.outputs.hay == 'si' && steps.subir.outputs.rama == 'reels-media'
+        env:
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+        run: |
+          RAW="https://raw.githubusercontent.com/${{ github.repository }}/reels-media/$(git -C out rev-parse HEAD)"
+          python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" --portada "$RAW/portada.jpg"
+      - name: Anotar como publicado
+        if: steps.turno.outputs.hay == 'si' && steps.subir.outputs.rama == 'reels-media'
+        run: |
+          echo "${{ steps.turno.outputs.id }}" >> hechos_reels.txt
+          mkdir e && cp hechos_reels.txt e/ && cd e && git init -q && git config user.name bot && git config user.email bot@x && git add . && git commit -qm h
+          git push -fq https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:reels-estado
