@@ -106,9 +106,10 @@ def main(crudo, plan_f, pal_f, out):
         if a is None:
             continue
         b = b if b is not None and b > a else a + 4
+        b = min(b, a + 2.5)   # carteles del medio: pocos segundos
         if a > 4 and b < total - 5:
-            f += bloque(t["lineas"], a, b)
-    f += bloque([f"COMENTÁ «{palabra}»", plan.get("cta_chico", "y te mandamos toda la info")], max(0, total - 4.5), total)
+            f += bloque(t["lineas"], a, b, y0=1420)   # abajo, para no tapar la cara
+    f += bloque([f"COMENTÁ «{palabra}»", plan.get("cta_chico", "y te mandamos toda la info")], max(0, total - 4.5), total, y0=1420)
     f += subtitulos(palabras, keep)
 
     base = "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,hqdn3d=1.5:1.5:4:4,unsharp=5:5:0.9:5:5:0,eq=contrast=1.06:saturation=1.12,setsar=1,fps=30"
