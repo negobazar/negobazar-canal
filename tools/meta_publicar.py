@@ -42,11 +42,12 @@ def api(metodo, ruta, _tok=None, **datos):
 def esperar_contenedor(cid, maximo=600):
     t0 = time.time()
     while time.time() - t0 < maximo:
-        s = api("GET", cid, fields="status_code,status").get("status_code")
+        j = api("GET", cid, fields="status_code,status")
+        s = j.get("status_code")
         if s == "FINISHED":
             return
         if s in ("ERROR", "EXPIRED"):
-            raise SystemExit(f"IG no pudo procesar el archivo ({s})")
+            raise SystemExit(f"IG no pudo procesar el archivo ({s}): {j.get('status')}")
         time.sleep(8)
     raise SystemExit("IG tardó demasiado en procesar")
 

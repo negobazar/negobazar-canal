@@ -1,0 +1,22 @@
+name: Meta diag - publicar el reel que quedó en reels-media
+on:
+  workflow_dispatch:
+    inputs:
+      portada: {default: "si"}
+env:
+  FB_PAGE_ID: "100119982130545"
+  IG_USER_ID: "17841446090928334"
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests
+      - env: {META_TOKEN: "${{ secrets.META_TOKEN }}"}
+        run: |
+          git fetch -q origin reels-media && SHA=$(git rev-parse FETCH_HEAD)
+          RAW="https://raw.githubusercontent.com/${{ github.repository }}/$SHA"
+          curl -sI "$RAW/reel.mp4" | head -5
+          git show FETCH_HEAD:caption.txt > cap.txt
+          if [ "${{ inputs.portada }}" = si ]; then P="--portada $RAW/portada.jpg"; else P=""; fi
+          python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat cap.txt)" --solo ig $P
