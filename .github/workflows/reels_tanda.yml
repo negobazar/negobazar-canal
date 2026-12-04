@@ -76,7 +76,6 @@ jobs:
             if ! grep -q "hay=si" $GITHUB_OUTPUT; then echo "No hay mas videos pendientes"; break; fi
             ID=$(grep '^id=' $GITHUB_OUTPUT | cut -d= -f2)
             echo "$ID" >> hechos_reels.txt   # local: no volver a agarrarlo en esta tanda
-            ffmpeg -v error -y -i out/reel.mp4 -c:v libx264 -preset veryfast -crf 23 -maxrate 4500k -bufsize 9000k -pix_fmt yuv420p -c:a copy -movflags +faststart out/liviano.mp4 && mv out/liviano.mp4 out/reel.mp4
             (cd out && rm -f filtro.txt && git init -q -b r && git config user.name negobazar-bot && git config user.email bot@negobazar && git add -A && git commit -qm "reel $ID" && git push -fq "https://x-access-token:$GH@github.com/$REPO" HEAD:refs/heads/rm-$ID)
             RAW="https://raw.githubusercontent.com/$REPO/rm-$ID"
             DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/reel.mp4 | cut -d. -f1)
