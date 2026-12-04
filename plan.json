@@ -1,0 +1,43 @@
+{
+ "publico": "minorista",
+ "palabra": "CANAL",
+ "resumen": "Recorrido por el depósito mostrando productos de bazar y cocina disponibles para revendedores pequeños o renovación del hogar sin mínimo de compra.",
+ "cortar": [
+  [
+   21,
+   35
+  ]
+ ],
+ "hook": [
+  "QUERES EMPRENDER?",
+  "Mira todo lo que tenemos"
+ ],
+ "textos": [
+  {
+   "desde": 50,
+   "desde_original": 50,
+   "hasta": 56,
+   "lineas": [
+    "NUEVO INGRESOS",
+    "EN BAZAR"
+   ]
+  },
+  {
+   "desde": 96,
+   "desde_original": 96,
+   "hasta": 102,
+   "lineas": [
+    "STOCK EN TIEMPO REAL",
+    "EN NUESTRA WEB"
+   ]
+  }
+ ],
+ "cta_chico": "y te pasamos toda la info",
+ "portada": [
+  "RENOVA",
+  "TU CASA",
+  "Sin minimo de compra"
+ ],
+ "portada_segundo": 56,
+ "caption": "Queres emprender o renovar tu casa? Tenemos un canal especial para vos, sin minimo de compra. Podes retirar en nuestro showroom de Parque Avellaneda o pedir online.\n\nComenta la palabra CANAL y te pasamos toda la info para hacer tu pedido.\n\n#negobazar #bazar #hogar #decohogar #cocina #renovatucasa #parqueavellaneda #showroom"
+}
