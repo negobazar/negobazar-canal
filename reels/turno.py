@@ -35,7 +35,7 @@ def main(hechos_f, out):
     # El público sale de la subcarpeta: "MAYORISTA - negobazar.com.ar" o "MINORISTA - pedidos.negobazar.com.ar"
     ruta = f.path.upper()
     publico = "minorista" if "MINORISTA" in ruta else "mayorista" if "MAYORISTA" in ruta else ""
-    m = re.match(r"^\s*([A-Za-zÁÉÍÓÚÑáéíóúñ]+)\s*[-_]", nombre)
+    m = re.match(r"^\s*([A-ZÁÉÍÓÚÑ]{3,})\s+-\s", nombre)
     forzada = m.group(1).upper() if m else {"mayorista": "MAYORISTA", "minorista": "CANAL"}.get(publico, "")
     run("reels/transcribir.py", "crudo.mp4", "palabras.json")
     run("reels/planear.py", "crudo.mp4", "palabras.json", f"{out}/plan.json", forzada, publico)

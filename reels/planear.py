@@ -7,7 +7,7 @@ import json, os, subprocess, sys, time, requests
 
 K = os.environ["GEMINI_API_KEY"]
 API = "https://generativelanguage.googleapis.com"
-MODELOS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"]
+MODELOS = ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]
 
 NEGOCIO = """
 NEGOBAZAR vende bazar, cocina, hogar, limpieza, textil, camping y sillones. Tiene DOS públicos y nunca hay que mezclarlos en un mismo video:
@@ -92,7 +92,9 @@ def main(crudo, pal_f, plan_f, forzada="", publico=""):
                 return
             ultimo = f"{m}: {r.status_code} {r.text[:300]}"
             print(ultimo, flush=True)
-            time.sleep(20 if r.status_code in (429, 503) else 2)
+            if r.status_code == 404:
+                break
+            time.sleep(30 if r.status_code in (429, 503) else 2)
     raise SystemExit("Gemini no respondió: " + ultimo)
 
 
