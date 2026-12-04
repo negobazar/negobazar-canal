@@ -57,16 +57,24 @@ jobs:
             DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/reel.mp4 | cut -d. -f1)
             # respeto la pausa desde la publicacion anterior
             ahora=$(date +%s); espera=$(( ultimo + PAUSA*60 - ahora )); [ $ultimo -gt 0 ] && [ $espera -gt 0 ] && sleep $espera
-            if [ "$HC" -gt 0 ] && [ $((k % HC)) -eq 0 ] && [ "${DUR:-99}" -le 60 ]; then
-              echo "Video $k ($ID) -> HISTORIA (${DUR}s)"; python tools/meta_publicar.py historia "$RAW/reel.mp4"; ok=$?
-            else
-              echo "Video $k ($ID) -> REEL (${DUR}s)"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" --portada "$RAW/portada.jpg"; ok=$?
-              # si IG no toma la portada, reintento sin portada
-              [ $ok -ne 0 ] && { echo "reintento sin portada"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)"; ok=$?; }
-            fi
+            # espero que GitHub sirva el archivo nuevo antes de pasárselo a IG
+            for t in 1 2 3 4 5 6; do curl -sfI "$RAW/reel.mp4" >/dev/null && break; sleep 20; done; sleep 60
+            ok=1
+            for intento in 1 2 3; do
+              if [ "$HC" -gt 0 ] && [ $((k % HC)) -eq 0 ] && [ "${DUR:-99}" -le 60 ]; then
+                echo "Video $k ($ID) -> HISTORIA (${DUR}s) intento $intento"; python tools/meta_publicar.py historia "$RAW/reel.mp4" 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
+              elif [ $intento -eq 1 ]; then
+                echo "Video $k ($ID) -> REEL (${DUR}s)"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" --portada "$RAW/portada.jpg" 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
+              else
+                echo "Video $k ($ID) -> REEL sin portada intento $intento"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
+              fi
+              grep -q "IG listo" pub.log && ok=0   # si IG salió, no reintento (evita duplicados)
+              [ $ok -eq 0 ] && break; sleep 90
+            done
             ultimo=$(date +%s)
+            echo "$ID" >> hechos_reels.txt   # local: así no lo vuelve a agarrar en esta tanda
             if [ $ok -eq 0 ]; then
-              echo "$ID" >> hechos_reels.txt
-              rm -rf e && mkdir e && cp hechos_reels.txt e/ && (cd e && git init -q && git config user.name bot && git config user.email bot@x && git add . && git commit -qm h && git push -fq "https://x-access-token:$GH@github.com/$REPO" HEAD:reels-estado)
-            else echo "::warning::no se pudo publicar $ID"; fi
+              rm -rf e && mkdir e && { if [ -s fallidos.txt ]; then grep -vxF -f fallidos.txt hechos_reels.txt; else cat hechos_reels.txt; fi; } > e/hechos_reels.txt
+              (cd e && git init -q && git config user.name bot && git config user.email bot@x && git add . && git commit -qm h && git push -fq "https://x-access-token:$GH@github.com/$REPO" HEAD:reels-estado)
+            else echo "$ID" >> fallidos.txt; echo "::warning::no se pudo publicar $ID"; fi
           done
