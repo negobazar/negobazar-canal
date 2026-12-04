@@ -2,6 +2,7 @@
 Toma el próximo video sin publicar de la carpeta del Drive "1 - Subí acá los videos", lo edita y deja todo en out/.
 
 Uso: python reels/turno.py hechos_reels.txt out
+Subcarpetas: "MAYORISTA - negobazar.com.ar" y "MINORISTA - pedidos.negobazar.com.ar" definen el público.
 Si el nombre del archivo empieza con una palabra y un guion (ej. "CANAL - vajilla.mp4"), esa es la palabra para comentar.
 """
 import json, os, re, subprocess, sys
@@ -31,10 +32,13 @@ def main(hechos_f, out):
     # normalizo a mp4 (por si viene .mov) respetando la calidad original
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "crudo_original", "-c:v", "libx264", "-preset", "fast", "-crf", "16",
                     "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "crudo.mp4"], check=True)
+    # El público sale de la subcarpeta: "MAYORISTA - negobazar.com.ar" o "MINORISTA - pedidos.negobazar.com.ar"
+    ruta = f.path.upper()
+    publico = "minorista" if "MINORISTA" in ruta else "mayorista" if "MAYORISTA" in ruta else ""
     m = re.match(r"^\s*([A-Za-zÁÉÍÓÚÑáéíóúñ]+)\s*[-_]", nombre)
-    forzada = m.group(1).upper() if m else ""
+    forzada = m.group(1).upper() if m else {"mayorista": "MAYORISTA", "minorista": "CANAL"}.get(publico, "")
     run("reels/transcribir.py", "crudo.mp4", "palabras.json")
-    run("reels/planear.py", "crudo.mp4", "palabras.json", f"{out}/plan.json", *([forzada] if forzada else []))
+    run("reels/planear.py", "crudo.mp4", "palabras.json", f"{out}/plan.json", forzada, publico)
     run("reels/editar.py", "crudo.mp4", f"{out}/plan.json", "palabras.json", out)
     plan = json.load(open(f"{out}/plan.json", encoding="utf-8"))
     open(f"{out}/caption.txt", "w", encoding="utf-8").write(plan.get("caption", ""))

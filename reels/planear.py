@@ -63,7 +63,7 @@ def subir(f):
     raise SystemExit("Gemini no terminó de procesar el video")
 
 
-def main(crudo, pal_f, plan_f, forzada=""):
+def main(crudo, pal_f, plan_f, forzada="", publico=""):
     liviano = "liviano.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", crudo, "-vf", "scale=-2:640", "-r", "15", "-c:v", "libx264",
                     "-crf", "30", "-preset", "veryfast", "-c:a", "aac", "-b:a", "64k", liviano], check=True)
@@ -71,6 +71,8 @@ def main(crudo, pal_f, plan_f, forzada=""):
     pal = json.load(open(pal_f, encoding="utf-8")) if os.path.exists(pal_f) else []
     trans = " ".join(f"[{w['s']:.1f}]{w['w']}" for w in pal) or "(no se detectó voz, solo música o ambiente)"
     forz = f"IMPORTANTE: la palabra para comentar en este video es {forzada} (usá el público que corresponde a esa palabra; si no es MAYORISTA ni CANAL, decidí el público por el contenido)." if forzada else ""
+    if publico:
+        forz += f" El video es para el público {publico.upper()}: todo el contenido (textos, caption, datos) tiene que ser solo de ese canal."
     cuerpo = {"contents": [{"parts": [{"file_data": {"mime_type": "video/mp4", "file_uri": uri}},
                                       {"text": PEDIDO.format(negocio=NEGOCIO, trans=trans[:6000], forzada=forz)}]}],
               "generationConfig": {"responseMimeType": "application/json", "temperature": 0.7}}
@@ -83,6 +85,8 @@ def main(crudo, pal_f, plan_f, forzada=""):
                 plan = json.loads(txt)
                 if forzada:
                     plan["palabra"] = forzada.upper()
+                if publico:
+                    plan["publico"] = publico
                 json.dump(plan, open(plan_f, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
                 print(f"Plan armado con {m}:", json.dumps(plan, ensure_ascii=False)[:1500])
                 return
@@ -93,4 +97,4 @@ def main(crudo, pal_f, plan_f, forzada=""):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])
