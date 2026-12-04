@@ -19,7 +19,7 @@ def run(*a):
 
 def main(hechos_f, out):
     hechos = set(open(hechos_f).read().split()) if os.path.exists(hechos_f) else set()
-    archivos = gdown.download_folder(CARPETA, skip_download=True, quiet=True, remaining_ok=True) or []
+    archivos = gdown.download_folder(CARPETA, skip_download=True, quiet=True) or []
     pendientes = [f for f in archivos if VIDEO.search(f.path) and f.id not in hechos]
     print(f"En la carpeta: {len(archivos)} archivos, {len(pendientes)} videos sin publicar")
     if not pendientes:
