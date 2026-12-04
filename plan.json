@@ -1,0 +1,41 @@
+{
+ "publico": "minorista",
+ "palabra": "CANAL",
+ "resumen": "Presentación de productos de repostería y bazar para Navidad en el local minorista",
+ "cortar": [],
+ "hook": [
+  "NAVIDAD",
+  "Prepará tus recetas"
+ ],
+ "textos": [
+  {
+   "desde": 5,
+   "hasta": 12,
+   "lineas": [
+    "Todo para repostería"
+   ]
+  },
+  {
+   "desde": 23,
+   "hasta": 26,
+   "lineas": [
+    "Linea Ximena Monteverde"
+   ]
+  },
+  {
+   "desde": 70,
+   "hasta": 73,
+   "lineas": [
+    "Te esperamos en White 2075"
+   ]
+  }
+ ],
+ "cta_chico": "y te pasamos toda la info",
+ "portada": [
+  "REPOSTERIA",
+  "NAVIDENA",
+  "Mirá todo lo que tenemos"
+ ],
+ "portada_segundo": 8,
+ "caption": "¡Llegó la época más linda del año para cocinar en familia! 🎄 Tenemos toda la línea de moldes, flaneras, tarteras y asaderas para que tus preparaciones queden increíbles. ✨\n\n📍 Sin mínimo de compra. Retirá directamente por nuestro showroom en White 2075, Parque Avellaneda (CABA).\n\nComentá la palabra CANAL y te pasamos toda la info para hacer tus pedidos. 💬\n\n#negobazar #bazar #hogar #decohogar #cocina #renovatucasa #parqueavellaneda #showroom"
+}
