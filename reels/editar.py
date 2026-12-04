@@ -116,13 +116,13 @@ def main(crudo, plan_f, pal_f, out):
     ins, partes = [], []
     for i, (a, b) in enumerate(keep):
         ins += ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", crudo]
-        partes.append(f"[{i}:v]{base}[v{i}];[{i}:a]aresample=44100,afade=t=in:d=0.06,afade=t=out:st={max(0, b - a - 0.08):.3f}:d=0.08[a{i}]")
+        partes.append(f"[{i}:v]{base}[v{i}];[{i}:a]aresample=48000,afade=t=in:d=0.06,afade=t=out:st={max(0, b - a - 0.08):.3f}:d=0.08[a{i}]")
     n = len(keep)
-    fc = ";".join(partes) + ";" + "".join(f"[v{i}][a{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[cv][ca];[cv]" + ",".join(f) + "[ov]"
+    fc = ";".join(partes) + ";" + "".join(f"[v{i}][a{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[cv][ca0];[ca0]highpass=f=80,equalizer=f=3000:t=q:w=1.2:g=3,equalizer=f=250:t=q:w=1:g=-2,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[ca];[cv]" + ",".join(f) + "[ov]"
     open(f"{out}/filtro.txt", "w", encoding="utf-8").write(fc)
     subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex_script", f"{out}/filtro.txt", "-map", "[ov]", "-map", "[ca]",
                     "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-maxrate", "9M", "-bufsize", "18M", "-pix_fmt", "yuv420p",
-                    "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", f"{out}/reel.mp4"], check=True)
+                    "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", f"{out}/reel.mp4"], check=True)
 
     # portada
     ts = float(plan.get("portada_segundo", 1.0))

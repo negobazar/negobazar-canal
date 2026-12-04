@@ -31,7 +31,7 @@ def main(hechos_f, out):
     gdown.download(id=f.id, output="crudo_original", quiet=True)
     # normalizo a mp4 (por si viene .mov) respetando la calidad original
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "crudo_original", "-c:v", "libx264", "-preset", "fast", "-crf", "16",
-                    "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "crudo.mp4"], check=True)
+                    "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "crudo.mp4"], check=True)
     # El público sale de la subcarpeta: "MAYORISTA - negobazar.com.ar" o "MINORISTA - pedidos.negobazar.com.ar"
     ruta = f.path.upper()
     publico = "minorista" if "MINORISTA" in ruta else "mayorista" if "MAYORISTA" in ruta else ""
