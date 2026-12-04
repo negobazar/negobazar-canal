@@ -112,7 +112,7 @@ def main(crudo, plan_f, pal_f, out):
     f += bloque([f"COMENTÁ «{palabra}»", plan.get("cta_chico", "y te mandamos toda la info")], max(0, total - 4.5), total, y0=1420)
     f += subtitulos(palabras, keep)
 
-    base = "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,hqdn3d=1.5:1.5:4:4,unsharp=5:5:0.9:5:5:0,eq=contrast=1.06:saturation=1.12,setsar=1,fps=30"
+    base = "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,unsharp=5:5:0.9:5:5:0,eq=contrast=1.06:saturation=1.12,setsar=1,fps=30"
     ins, partes = [], []
     for i, (a, b) in enumerate(keep):
         ins += ["-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", crudo]
@@ -121,7 +121,7 @@ def main(crudo, plan_f, pal_f, out):
     fc = ";".join(partes) + ";" + "".join(f"[v{i}][a{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[cv][ca0];[ca0]highpass=f=80,equalizer=f=3000:t=q:w=1.2:g=3,equalizer=f=250:t=q:w=1:g=-2,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[ca];[cv]" + ",".join(f) + "[ov]"
     open(f"{out}/filtro.txt", "w", encoding="utf-8").write(fc)
     subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex_script", f"{out}/filtro.txt", "-map", "[ov]", "-map", "[ca]",
-                    "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-maxrate", "9M", "-bufsize", "18M", "-pix_fmt", "yuv420p",
+                    "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-maxrate", "14M", "-bufsize", "28M", "-pix_fmt", "yuv420p",
                     "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", f"{out}/reel.mp4"], check=True)
 
     # portada
