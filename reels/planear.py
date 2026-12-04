@@ -87,7 +87,12 @@ def main(crudo, pal_f, plan_f, forzada="", publico=""):
             r = requests.post(f"{API}/v1beta/models/{m}:generateContent?key={K}", json=cuerpo, timeout=300)
             if r.status_code == 200:
                 txt = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-                plan = json.loads(txt)
+                try:
+                    plan = json.loads(txt)
+                except json.JSONDecodeError as e:
+                    ultimo = f"{m}: JSON mal armado ({e})"
+                    print(ultimo, flush=True)
+                    continue
                 if forzada:
                     plan["palabra"] = forzada.upper()
                 if publico:
