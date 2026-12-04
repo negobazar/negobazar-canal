@@ -58,15 +58,15 @@ jobs:
             # respeto la pausa desde la publicacion anterior
             ahora=$(date +%s); espera=$(( ultimo + PAUSA*60 - ahora )); [ $ultimo -gt 0 ] && [ $espera -gt 0 ] && sleep $espera
             # espero que GitHub sirva el archivo nuevo antes de pasárselo a IG
-            for t in 1 2 3 4 5 6; do curl -sfI "$RAW/reel.mp4" >/dev/null && break; sleep 20; done; sleep 60
+            for t in 1 2 3 4 5 6; do curl -sfI "$RAW/reel.mp4" >/dev/null && break; sleep 20; done
             ok=1
             for intento in 1 2 3; do
               if [ "$HC" -gt 0 ] && [ $((k % HC)) -eq 0 ] && [ "${DUR:-99}" -le 60 ]; then
-                echo "Video $k ($ID) -> HISTORIA (${DUR}s) intento $intento"; python tools/meta_publicar.py historia "$RAW/reel.mp4" 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
+                echo "Video $k ($ID) -> HISTORIA (${DUR}s) intento $intento"; python tools/meta_publicar.py historia "$RAW/reel.mp4" --archivo out/reel.mp4 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
               elif [ $intento -eq 1 ]; then
-                echo "Video $k ($ID) -> REEL (${DUR}s)"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" --portada "$RAW/portada.jpg" 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
+                echo "Video $k ($ID) -> REEL (${DUR}s)"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" --archivo out/reel.mp4 --portada "$RAW/portada.jpg" 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
               else
-                echo "Video $k ($ID) -> REEL sin portada intento $intento"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
+                echo "Video $k ($ID) -> REEL sin portada intento $intento"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" --archivo out/reel.mp4 2>&1 | tee pub.log; ok=${PIPESTATUS[0]}
               fi
               grep -q "IG listo" pub.log && ok=0   # si IG salió, no reintento (evita duplicados)
               [ $ok -eq 0 ] && break; sleep 90

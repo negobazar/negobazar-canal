@@ -61,12 +61,27 @@ def ig_imagen(url, texto):
     return ig_publicar(api("POST", f"{IG}/media", image_url=url, caption=texto)["id"])
 
 
-def ig_reel(url, texto, portada=""):
+def ig_subir_directo(archivo, **campos):
+    """Sube el video directo a IG (resumable), sin que IG tenga que bajarlo de una URL."""
+    c = api("POST", f"{IG}/media", upload_type="resumable", **campos)
+    r = requests.post(f"https://rupload.facebook.com/ig-api-upload/v21.0/{c['id']}", data=open(archivo, "rb"),
+                      headers={"Authorization": f"OAuth {T}", "offset": "0", "file_size": str(os.path.getsize(archivo))}, timeout=600)
+    if not r.ok or not r.json().get("success"):
+        raise SystemExit(f"Error subiendo a IG: {r.status_code} {r.text[:300]}")
+    return ig_publicar(c["id"])
+
+
+def ig_reel(url, texto, portada="", archivo=""):
+    if archivo:
+        extra = {"cover_url": portada} if portada else {}
+        return ig_subir_directo(archivo, media_type="REELS", caption=texto, share_to_feed="true", **extra)
     extra = {"cover_url": portada} if portada else {}
     return ig_publicar(api("POST", f"{IG}/media", media_type="REELS", video_url=url, caption=texto, share_to_feed="true", **extra)["id"])
 
 
-def ig_historia(url):
+def ig_historia(url, archivo=""):
+    if archivo:
+        return ig_subir_directo(archivo, media_type="STORIES")
     campo = {"video_url": url} if url.lower().split("?")[0].endswith(".mp4") else {"image_url": url}
     return ig_publicar(api("POST", f"{IG}/media", media_type="STORIES", **campo)["id"])
 
@@ -94,6 +109,7 @@ def main():
     ap.add_argument("texto", nargs="?", default="")
     ap.add_argument("--solo", choices=["ig", "fb"])
     ap.add_argument("--portada", default="")
+    ap.add_argument("--archivo", default="", help="video local: se sube directo a IG")
     a = ap.parse_args()
     if not T:
         sys.exit("Falta META_TOKEN")
@@ -118,8 +134,8 @@ def main():
     hechos = {}
     if a.solo != "fb" and IG:
         if a.tipo == "imagen": hechos["ig"] = ig_imagen(a.url, a.texto)
-        elif a.tipo == "reel": hechos["ig"] = ig_reel(a.url, a.texto, a.portada)
-        elif a.tipo == "historia": hechos["ig"] = ig_historia(a.url)
+        elif a.tipo == "reel": hechos["ig"] = ig_reel(a.url, a.texto, a.portada, a.archivo)
+        elif a.tipo == "historia": hechos["ig"] = ig_historia(a.url, a.archivo)
         elif a.tipo == "carrusel": hechos["ig"] = ig_carrusel(a.url.split(","), a.texto)
         print("IG listo:", hechos, flush=True)
     if a.solo != "ig" and PAGE and a.tipo in ("imagen", "reel"):
