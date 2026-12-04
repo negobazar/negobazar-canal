@@ -1,0 +1,35 @@
+{
+ "publico": "minorista",
+ "palabra": "CANAL",
+ "resumen": "Muestran una caja de herramientas plástica con compartimentos, destacando su calidad y practicidad.",
+ "cortar": [],
+ "hook": [
+  "CAJA DE",
+  "HERRAMIENTAS"
+ ],
+ "textos": [
+  {
+   "desde": 3.0,
+   "hasta": 5.5,
+   "lineas": [
+    "SÚPER PRÁCTICA"
+   ]
+  },
+  {
+   "desde": 14.0,
+   "hasta": 17.5,
+   "lineas": [
+    "EXCELENTE CALIDAD"
+   ]
+  }
+ ],
+ "cta_chico": "y te pasamos la info",
+ "portada": [
+  "CAJA DE",
+  "HERRAMIENTAS",
+  "Mirá cómo es por dentro"
+ ],
+ "portada_segundo": 4,
+ "caption": "¡Armá tu espacio de trabajo o renová tu casa con esta caja de herramientas súper práctica y resistente! 🛠️\n\nNo tiene mínimo de compra y podés retirar directo en nuestro showroom de Parque Avellaneda (CABA). 📍\n\nComentá CANAL y te enviamos toda la info de compra y retiro al instante. 👇\n\n#negobazar #bazar #hogar #decohogar #cocina #renovatucasa #parqueavellaneda #showroom",
+ "duracion_video": 26.5
+}
