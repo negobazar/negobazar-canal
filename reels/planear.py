@@ -3,11 +3,16 @@ Mira el video con Gemini (gratis, GEMINI_API_KEY) y arma el plan de edicion en J
 
 Uso: python reels/planear.py crudo.mp4 palabras.json plan.json [PALABRA_FORZADA]
 """
-import json, os, subprocess, sys, time, requests
+import json, os, re, subprocess, sys, time, requests
 
 K = os.environ["GEMINI_API_KEY"]
 API = "https://generativelanguage.googleapis.com"
 MODELOS = ["gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]
+
+HASHTAGS = {
+    "mayorista": "#negobazar #mayorista #bazarmayorista #comercios #revendedores #emprendedores #bazar #mayoristaargentina",
+    "minorista": "#negobazar #bazar #hogar #decohogar #cocina #renovatucasa #parqueavellaneda #showroom",
+}
 
 NEGOCIO = """
 NEGOBAZAR vende bazar, cocina, hogar, limpieza, textil, camping y sillones. Tiene DOS públicos y nunca hay que mezclarlos en un mismo video:
@@ -27,7 +32,7 @@ Reglas:
 - Decidí a qué público le habla el video (mayorista o minorista) según lo que se ve y se dice.
 - "cortar": tramos [inicio, fin] en segundos del video ORIGINAL a eliminar: tiempos muertos largos, tomas fallidas, y sobre todo
   cualquier parte donde un producto parezca fallado o no funcione (ej. alguien que no puede abrir un sillón). Si no hay nada que cortar, [].
-  No cortes frases a la mitad.
+  No cortes frases a la mitad. Dejá 1 o 2 segundos de margen a cada lado de una toma fallida para que no quede nada.
 - "hook": 2 o 3 líneas MUY cortas para los primeros 3 segundos (línea 1 en MAYÚSCULAS, máx 22 caracteres; línea 2 más chica, máx 30).
   Tiene que salir de lo que pasa en el video, que enganche y haga frenar el scroll.
 - "textos": 2 a 4 carteles cortos (máx 26 caracteres por línea, 1 o 2 líneas) con "desde" y "hasta" en segundos del video ORIGINAL,
@@ -87,6 +92,9 @@ def main(crudo, pal_f, plan_f, forzada="", publico=""):
                     plan["palabra"] = forzada.upper()
                 if publico:
                     plan["publico"] = publico
+                # hashtags fijos por canal (Gemini a veces inventa cualquiera)
+                cap = re.sub(r"(\s*#\S+)+\s*$", "", plan.get("caption", "")).rstrip()
+                plan["caption"] = cap + "\n\n" + HASHTAGS.get(plan.get("publico"), HASHTAGS["mayorista"])
                 json.dump(plan, open(plan_f, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
                 print(f"Plan armado con {m}:", json.dumps(plan, ensure_ascii=False)[:1500])
                 return

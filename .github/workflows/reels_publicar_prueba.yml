@@ -1,0 +1,38 @@
+name: Reels propios - publicar el reel de prueba tal cual quedó
+
+# Publica en @negobazar (y Facebook) el reel que está en la rama reels-prueba, sin volver a editarlo,
+# y lo anota como publicado para que los turnos automáticos no lo repitan.
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: reels-propios
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  FB_PAGE_ID: "100119982130545"      # NegoBazar
+  IG_USER_ID: "17841446090928334"    # @negobazar
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests
+      - run: git clone -q --depth 1 -b reels-prueba "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" out
+      - name: Publicar en Instagram y Facebook
+        env:
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+        run: |
+          RAW="https://raw.githubusercontent.com/${{ github.repository }}/$(git -C out rev-parse HEAD)"
+          python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" --portada "$RAW/portada.jpg"
+      - name: Anotar como publicado
+        run: |
+          git fetch -q origin reels-estado 2>/dev/null && git show FETCH_HEAD:hechos_reels.txt > hechos_reels.txt 2>/dev/null || touch hechos_reels.txt
+          python3 -c "import json; print(json.load(open('out/origen.json'))['id'])" >> hechos_reels.txt
+          mkdir e && cp hechos_reels.txt e/ && cd e && git init -q && git config user.name bot && git config user.email bot@x && git add . && git commit -qm h
+          git push -fq https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:reels-estado
