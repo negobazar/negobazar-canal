@@ -7,6 +7,7 @@ on:
     inputs:
       cantidad: {default: "18"}
       pausa_min: {default: "10"}
+      ya_publicados: {description: "ids del Drive ya publicados a mano, separados por espacio", default: ""}
       historias_cada: {description: "0 = nunca; 3 = uno de cada 3 va como historia", default: "3"}
 
 concurrency:
@@ -41,6 +42,7 @@ jobs:
         run: |
           set +e
           git fetch -q origin reels-estado 2>/dev/null && git show FETCH_HEAD:hechos_reels.txt > hechos_reels.txt 2>/dev/null || touch hechos_reels.txt
+          for x in ${{ inputs.ya_publicados }}; do echo "$x" >> hechos_reels.txt; done
           ultimo=0
           for k in $(seq 1 $N); do
             rm -rf out; export GITHUB_OUTPUT=$PWD/turno_out.txt; : > $GITHUB_OUTPUT
@@ -59,6 +61,8 @@ jobs:
               echo "Video $k ($ID) -> HISTORIA (${DUR}s)"; python tools/meta_publicar.py historia "$RAW/reel.mp4"; ok=$?
             else
               echo "Video $k ($ID) -> REEL (${DUR}s)"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)" --portada "$RAW/portada.jpg"; ok=$?
+              # si IG no toma la portada, reintento sin portada
+              [ $ok -ne 0 ] && { echo "reintento sin portada"; python tools/meta_publicar.py reel "$RAW/reel.mp4" "$(cat out/caption.txt)"; ok=$?; }
             fi
             ultimo=$(date +%s)
             if [ $ok -eq 0 ]; then
