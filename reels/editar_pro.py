@@ -39,6 +39,15 @@ def unir(keep, minimo=0.35):
 
 
 def caras(crudo, keep):
+    try:
+        return _caras(crudo, keep)
+    except Exception as e:
+        print("sin detección de cara:", e)
+        cap = cv2.VideoCapture(crudo)
+        return cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 1080, cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 1920, [None] * len(keep)
+
+
+def _caras(crudo, keep):
     cap = cv2.VideoCapture(crudo)
     W0, H0 = cap.get(cv2.CAP_PROP_FRAME_WIDTH), cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
     det = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
