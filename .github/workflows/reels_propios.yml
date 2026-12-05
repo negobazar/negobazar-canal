@@ -4,9 +4,6 @@ name: Reels propios - editar videos del Drive y publicar en @negobazar
 # los edita (cortes, hook, textos, subtítulos amarillos, CTA, portada) y los publica.
 # Horarios Argentina: 13:47 y 19:03 (un video por turno; si no hay videos nuevos no hace nada).
 on:
-  schedule:
-    - cron: "47 16 * * *"
-    - cron: "3 22 * * *"
   workflow_dispatch:
     inputs:
       prueba: {description: "si = solo editar y dejarlo en la rama reels-prueba, sin publicar", default: "si"}

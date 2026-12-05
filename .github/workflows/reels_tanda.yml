@@ -3,6 +3,8 @@ name: Reels propios - tanda (varios videos seguidos)
 # Publica de una los videos pendientes del Drive, uno cada N minutos.
 # Cada "historias_cada" videos, uno va como historia de IG en vez de reel (solo si dura <= 60 s).
 on:
+  schedule:
+    - cron: "7 13 * * *"   # 10:07 Argentina: publica lo que haya pendiente en el Drive
   workflow_dispatch:
     inputs:
       cantidad: {default: "18"}
@@ -36,9 +38,9 @@ jobs:
           META_TOKEN: ${{ secrets.META_TOKEN }}
           GH: ${{ github.token }}
           REPO: ${{ github.repository }}
-          N: ${{ inputs.cantidad }}
-          PAUSA: ${{ inputs.pausa_min }}
-          HC: ${{ inputs.historias_cada }}
+          N: ${{ inputs.cantidad || '20' }}
+          PAUSA: ${{ inputs.pausa_min || '10' }}
+          HC: ${{ inputs.historias_cada || '3' }}
         run: |
           set +e
           git fetch -q origin reels-estado 2>/dev/null && git show FETCH_HEAD:hechos_reels.txt > hechos_reels.txt 2>/dev/null || touch hechos_reels.txt
