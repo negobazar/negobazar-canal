@@ -1,0 +1,43 @@
+{
+ "publico": "minorista",
+ "palabra": "CANAL",
+ "resumen": "Muestra las últimas copas de champagne labradas y detalla precio, retiro por showroom y envíos en el día.",
+ "cortar": [
+  [
+   0,
+   1.9
+  ]
+ ],
+ "hook": [
+  "ÚLTIMAS COPAS",
+  "No te quedes sin las tuyas"
+ ],
+ "textos": [
+  {
+   "desde": 2.0,
+   "hasta": 10.0,
+   "deg": 0,
+   "lineas": [
+    "LLEGARON",
+    "Copas labradas LAV"
+   ]
+  },
+  {
+   "desde": 23.0,
+   "hasta": 31.0,
+   "deg": 0,
+   "lineas": [
+    "CALIDAD IMPRESIONANTE",
+    "Elegancia para tu mesa"
+   ]
+  }
+ ],
+ "cta_chico": "y te mandamos el link",
+ "portada": [
+  "COPAS",
+  "LABRADAS",
+  "Última semana a este precio"
+ ],
+ "portada_segundo": 29.5,
+ "caption": "¡Última semana para aprovechar estas copas labradas de champagne impresionante! ✨\n\nSin mínimo de compra.\nRetirá por nuestro showroom en White 2075, Parque Avellaneda (CABA) o pedí envíos en el día a todo el país.\n\nComentá CANAL y hacé tu pedido hoy mismo.\n\n#negobazar #bazar #hogar #decohogar #cocina #renovatucasa #parqueavellaneda #showroom"
+}
