@@ -1,0 +1,44 @@
+{
+ "publico": "minorista",
+ "palabra": "CANAL",
+ "resumen": "Muestra diferentes tipos de alfombras y bajadas de cama disponibles en el showroom de Parque Avellaneda, explicando cómo comprar online y retirar.",
+ "cortar": [],
+ "hook": [
+  "ALFOMBRAS",
+  "DIVINAS PARA TU CASA"
+ ],
+ "textos": [
+  {
+   "desde": 1,
+   "hasta": 10,
+   "lineas": [
+    "Pura calidad",
+    "Diferentes estilos"
+   ]
+  },
+  {
+   "desde": 12,
+   "hasta": 20,
+   "lineas": [
+    "Modelos en yute",
+    "Súper suaves"
+   ]
+  },
+  {
+   "desde": 24,
+   "hasta": 28,
+   "lineas": [
+    "Showroom en CABA",
+    "Parque Avellaneda"
+   ]
+  }
+ ],
+ "cta_chico": "y te pasamos la info online",
+ "portada": [
+  "NUEVAS",
+  "ALFOMBRAS",
+  "Mirá todos los modelos"
+ ],
+ "portada_segundo": 3,
+ "caption": "Renová tu casa con nuestras alfombras divinas y de súper calidad 🏡✨\n\nSin mínimo de compra para retirar en nuestro showroom de White 2075, Parque Avellaneda (CABA).\n\nComentá CANAL y te pasamos toda la info para comprar online 🛒\n\n#negobazar #bazar #hogar #decohogar #cocina #renovatucasa #parqueavellaneda #showroom"
+}
