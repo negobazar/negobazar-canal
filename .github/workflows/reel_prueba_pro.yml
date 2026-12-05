@@ -17,7 +17,7 @@ jobs:
       - env: {GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}"}
         run: |
           mkdir -p out
-          gdown -q --id "${{ inputs.drive_id }}" -O crudo_original
+          python -c "import gdown,sys; gdown.download(id=sys.argv[1], output=\"crudo_original\", quiet=True)" "${{ inputs.drive_id }}"
           ffmpeg -v error -y -i crudo_original -c:v libx264 -preset fast -crf 16 -c:a aac -b:a 320k -ar 48000 crudo.mp4
           python reels/transcribir.py crudo.mp4 palabras.json
           P="${{ inputs.publico }}"; K=$([ "$P" = minorista ] && echo CANAL || echo MAYORISTA)
