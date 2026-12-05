@@ -26,4 +26,4 @@ jobs:
           python reels/editar_pro.py crudo.mp4 out/plan.json palabras.json out
           ls -la out
       - run: |
-          cd out && mkdir s && mv reel.mp4 s/antes.mp4 && mv reel_pro.mp4 s/pro.mp4 && cd s && git init -q -b x && git config user.name bot && git config user.email bot@x && git add . && git commit -qm p && git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/reel-pro-prueba
+          cd out && mkdir s && for v in reel:antes reel_pro:pro; do ffmpeg -v error -y -i ${v%%:*}.mp4 -c:v libx264 -preset veryfast -crf 24 -c:a copy -movflags +faststart s/${v##*:}.mp4; done && ls -la s && cd s && git init -q -b x && git config user.name bot && git config user.email bot@x && git add . && git commit -qm p && git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/reel-pro-prueba

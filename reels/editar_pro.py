@@ -109,6 +109,18 @@ def main(crudo, plan_f, pal_f, out):
     keep = unir(tramos(dur, plan.get("cortar", []) + silencios(palabras, dur)))
     total = sum(b - a for a, b in keep)
     palabra = plan.get("palabra", "MAYORISTA").upper()
+    # cámara virtual: parto tramos largos en pedazos de ~3.5 s (en pausas entre palabras) para alternar plano/zoom
+    cortes_pal = [w["e"] for w in palabras]
+    nuevos = []
+    for a, b in keep:
+        ini = a
+        while b - ini > 5.0:
+            cand = [c for c in cortes_pal if ini + 2.8 <= c <= ini + 4.5 and c < b - 1.5]
+            if not cand:
+                break
+            nuevos.append((ini, cand[0])); ini = cand[0]
+        nuevos.append((ini, b))
+    keep = nuevos
     W0, H0, cs = caras(crudo, keep)
     print(f"Original {dur:.1f}s -> {total:.1f}s en {len(keep)} tramos; caras en {sum(c is not None for c in cs)}/{len(cs)}")
 
