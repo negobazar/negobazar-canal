@@ -304,7 +304,15 @@ export async function mensajeEquipo(quien: string, m: any): Promise<boolean> {
     }
     caso = mejor;
   }
-  if (!caso || caso.cerrado) return quien !== "David";
+  if (!caso || caso.cerrado) {
+    if (quien === "David") return false;
+    const c0 = await cfg();
+    if (c0 && texto && !(await kv.get(["ml", "sinpend", quien])).value) {
+      await kv.set(["ml", "sinpend", quien], 1, { expireIn: 30 * M });
+      await wa(numDe(c0, quien), "¡Hola! 😊 Por ahora no tengo ninguna pregunta pendiente para vos. Si es por otra cosa, consultale a David 🙌", m.id);
+    }
+    return true;
+  }
   if (!texto) return true;
   caso.resp = caso.resp.filter((r) => r.quien !== quien).concat({ quien, texto, t: Date.now() });
   caso.primera = caso.primera ?? Date.now();
@@ -464,6 +472,19 @@ async function postventa(t: Tok) {
   for await (const x of kv.list({ prefix: ["ml", "pv", t.uid] })) if (!abiertos.has(String(x.key[3]))) await kv.delete(x.key);
 }
 
+// ---------- mensajes programados al equipo ({cuando, texto con [Nombre]}) ----------
+async function programados() {
+  const l = ((await kv.get<{ cuando: string; texto: string; hecho?: boolean }[]>(["ml", "prog"])).value) ?? [];
+  const c = await cfg(); if (!c || prueba) return;
+  let cambio = false;
+  for (const p of l) {
+    if (p.hecho || Date.now() < new Date(p.cuando).getTime()) continue;
+    for (const n of Object.keys(c.personas)) await wa(numDe(c, n), p.texto.replaceAll("[Nombre]", n));
+    p.hecho = true; cambio = true; await anotar("programado enviado");
+  }
+  if (cambio) await kv.set(["ml", "prog"], l);
+}
+
 // ---------- vuelta de cada minuto ----------
 export async function vueltaML() {
   const lock = await kv.atomic().check({ key: ["ml", "lock"], versionstamp: null }).set(["ml", "lock"], 1, { expireIn: 55000 }).commit();
@@ -482,6 +503,7 @@ export async function vueltaML() {
       if (min % 5 === 0) { await reclamos(t).catch((e) => anotar("reclamos " + e)); await postventa(t).catch((e) => anotar("postventa " + e)); }
     }
     for (const t of ts) if (await semilla(t).catch(() => false)) break;
+    await programados();
   } catch (e) { await anotar("error " + String(e).slice(0, 150)); }
   finally { await kv.delete(["ml", "lock"]); }
 }
@@ -503,6 +525,7 @@ export async function datosML(req: Request): Promise<Response> {
     await kv.set(["ml", "tok", String(x.uid)], { uid: String(x.uid), nick: x.nick, token: x.token, exp: Date.now() + (Number(x.expires_in ?? 21600) - 600) * 1000 });
   }
   if (b.cfg?.personas) { await kv.set(["ml", "cfg"], b.cfg); cfgCache = { t: 0, v: null }; }
+  if (Array.isArray(b.programar) && b.programar.length) await kv.set(["ml", "prog"], b.programar);
   for (const s of b.simular ?? []) {
     const t = (await tokens()).find((x) => x.uid === String(s.uid));
     if (t) await nuevaPregunta(t, { id: -Date.now() - Math.floor(Math.random() * 1000), item_id: s.item_id, text: s.texto, date_created: new Date().toISOString() }, true);
@@ -515,6 +538,7 @@ export async function datosML(req: Request): Promise<Response> {
   return Response.json({
     ok: true, prueba, cuentas: (await tokens()).map((t) => t.nick), abiertas, aprendidas, respondidas_solas: solas, reclamos: reclamosN,
     ultimas_solas: (await Array.fromAsync(kv.list<any>({ prefix: ["ml", "sola"] }))).slice(-10).map((x) => `${x.value.nick} | ${corto(x.value.q, 80)} → ${corto(x.value.a, 120)}`),
+    prog: (await kv.get(["ml", "prog"])).value,
     log: (await kv.get(["ml", "log"])).value,
   });
 }
