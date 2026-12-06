@@ -205,7 +205,10 @@ async function avisarPregunta(caso: Caso) {
   for (const quien of caso.aQuien) {
     if (quien === "David" ? caso.davidAvisado : !horario) continue;
     const num = numDe(c, quien); if (!num) continue;
-    const txt = quien === "David"
+    const deNoche = quien !== "David" && caso.davidAvisado && Date.now() - caso.davidAvisado > 20 * M;
+    const txt = deNoche
+      ? `Holaa ${quien}! ☀️ Che, me parece que David está re quebrado jaja 😴 Anoche le pregunté esta a él y tampoco me respondió… ¿no hay un humano que me ayude? Mirá que voy a hacer huelga eh 😂\n\n🏪 Cuenta: *${caso.nick}*\n📦 Producto: ${caso.titulo}\n💬 Pregunta: "${caso.texto}"\n\nMe podés contestar por acá o directo en ML. ¡Porfa! Que si respondo cualquier cosa, después David me da con el látigo 🙈`
+      : quien === "David"
       ? `🔔 ${caso.nick} — pregunta sin responder\n📦 ${caso.titulo}\n💬 "${caso.texto}"\nRespondé por acá o en ML.`
       : `Hola ${quien}! 👋 Soy el asistente de David. En la cuenta *${caso.nick}* entró una pregunta de un cliente que no sé bien cómo responder, y vos conocés los productos mucho mejor que yo 🙌\n\n📦 Producto: ${caso.titulo}\n💬 Pregunta: "${caso.texto}"\n\n¿Serías tan amable de ayudarme con la respuesta? Podés contestarla directo en ML o mandármela por acá y yo la publico. ¡Muchas gracias! Con lo que me enseñás, la próxima vez ya voy a poder darte una mano con preguntas parecidas 😊`;
     const id = await wa(num, txt);
