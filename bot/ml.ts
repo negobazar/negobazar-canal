@@ -14,12 +14,12 @@ type Tok = { uid: string; nick: string; token: string; exp: number };
 type Resp = { quien: string; texto: string; t: number };
 type Caso = {
   id: number; uid: string; nick: string; item: string; titulo: string; texto: string; creado: number;
-  avisado?: number; aQuien: string[]; msgs: Record<string, string>; rec: number; resp: Resp[]; primera?: number;
+  avisado?: number; davidAvisado?: number; aQuien: string[]; msgs: Record<string, string>; rec: number; resp: Resp[]; primera?: number;
   nadie?: boolean; cerrado?: boolean;
 };
 type Rec = {
   id: number; uid: string; nick: string; recurso: string; titulo: string; motivo: string; devolucion: boolean;
-  stage: string; avisado?: number; atendido?: boolean; rec2h?: boolean; urg?: boolean; med?: boolean;
+  stage: string; avisado?: number; davidAvisado?: boolean; atendido?: boolean; rec2h?: boolean; urg?: boolean; med?: boolean;
 };
 
 const API = "https://api.mercadolibre.com";
@@ -194,12 +194,16 @@ Devolvé JSON: {"sabe": true|false, "respuesta": "texto listo para publicar, o v
     aQuien: [...(prueba ? [] : Object.keys(c?.personas ?? {})), "David"], msgs: {}, rec: 0, resp: [],
   };
   await kv.set(["ml", "q", q.id], caso, { expireIn: 7 * D });
-  if (enHorario()) await avisarPregunta(caso);
+  await avisarPregunta(caso);
 }
 
+// David recibe a cualquier hora; el resto del equipo de 8 a 22.
 async function avisarPregunta(caso: Caso) {
   const c = await cfg(); if (!c) return;
+  const horario = enHorario();
+  if (caso.davidAvisado && (caso.avisado || !horario)) return;
   for (const quien of caso.aQuien) {
+    if (quien === "David" ? caso.davidAvisado : !horario) continue;
     const num = numDe(c, quien); if (!num) continue;
     const txt = quien === "David"
       ? `🔔 ${caso.nick} — pregunta sin responder\n📦 ${caso.titulo}\n💬 "${caso.texto}"\nRespondé por acá o en ML.`
@@ -207,7 +211,8 @@ async function avisarPregunta(caso: Caso) {
     const id = await wa(num, txt);
     if (id) { caso.msgs[quien] = id; await kv.set(["ml", "qmsg", id], caso.id, { expireIn: 7 * D }); }
   }
-  caso.avisado = Date.now();
+  caso.davidAvisado = caso.davidAvisado ?? Date.now();
+  if (horario) caso.avisado = Date.now();
   await kv.set(["ml", "q", caso.id], caso, { expireIn: 7 * D });
   await anotar(`${caso.nick} pregunta al equipo: ${corto(caso.texto, 80)}`);
 }
@@ -216,10 +221,10 @@ async function cerrar(caso: Caso, final: string, origen: string) {
   caso.cerrado = true;
   await kv.set(["ml", "q", caso.id], caso, { expireIn: 2 * D });
   if (final) await aprender(caso, final);
-  if (!caso.avisado) return;
   const c = await cfg(); if (!c) return;
   const respondieron = new Set(caso.resp.map((r) => r.quien));
   for (const quien of caso.aQuien) {
+    if (!caso.msgs[quien]) continue;
     const num = numDe(c, quien); if (!num) continue;
     if (quien === "David") await wa(num, `✅ ${caso.nick}: respondida${origen ? " " + origen : ""}\n💬 "${corto(caso.texto, 150)}"\n➡️ ${final ? `"${corto(final, 400)}"` : "—"}`);
     else if (respondieron.has(quien)) await wa(num, "¡Gracias por la ayuda! Ya le respondimos al cliente 🙌", caso.msgs[quien]);
@@ -253,7 +258,7 @@ Devolvé JSON: {"respuesta": "..."}`);
 
 async function seguirPregunta(t: Tok, caso: Caso, sinResponder: Set<number>) {
   const ahora = Date.now();
-  if (!caso.avisado) { if (enHorario()) await avisarPregunta(caso); return; }
+  if (!caso.avisado || !caso.davidAvisado) await avisarPregunta(caso);
   if (caso.id > 0 && !sinResponder.has(caso.id)) {
     const q = (await ml(t, `/questions/${caso.id}?api_version=4`)).j;
     if (q?.status === "ANSWERED") return cerrar(caso, q?.answer?.text ?? "", "directo en ML");
@@ -263,10 +268,10 @@ async function seguirPregunta(t: Tok, caso: Caso, sinResponder: Set<number>) {
   const staff = caso.aQuien.filter((x) => x !== "David");
   if (caso.resp.length) {
     const todas = staff.every((s) => caso.resp.some((r) => r.quien === s));
-    if (todas || ahora - (caso.primera ?? ahora) >= 3 * M || ahora - caso.avisado >= 15 * M) return publicar(t, caso);
+    if (todas || ahora - (caso.primera ?? ahora) >= 3 * M || (caso.avisado && ahora - caso.avisado >= 15 * M)) return publicar(t, caso);
     return;
   }
-  if (!enHorario()) return;
+  if (!enHorario() || !caso.avisado) return;
   const pas = ahora - caso.avisado;
   if (caso.rec === 0 && pas >= 5 * M) {
     for (const s of staff) await wa(numDe(c, s), "Holaa 🙈 ¿me das una manito con esta? Mirá que si no respondo, después David me da latigazos en la espalda 😅😂 ¡Gracias!", caso.msgs[s]);
@@ -300,7 +305,7 @@ export async function mensajeEquipo(quien: string, m: any): Promise<boolean> {
     let mejor: Caso | null = null;
     for await (const x of kv.list<Caso>({ prefix: ["ml", "q"] })) {
       const v = x.value;
-      if (!v.cerrado && v.avisado && v.aQuien.includes(quien) && (!mejor || (v.avisado ?? 0) > (mejor.avisado ?? 0))) mejor = v;
+      if (!v.cerrado && v.msgs?.[quien] && (!mejor || (v.creado ?? 0) > (mejor.creado ?? 0))) mejor = v;
     }
     caso = mejor;
   }
@@ -354,9 +359,9 @@ async function grupoReclamo(uid: string): Promise<string[]> {
   if (prueba) return [];
   return [...new Set([...(c.responsables[uid] ?? []), ...(c.reclamos_todas ?? [])])];
 }
-async function avisarGrupo(uid: string, texto: (nombre: string) => string, david: string, extra: string[] = []) {
+async function avisarGrupo(uid: string, texto: (nombre: string) => string, david: string, extra: string[] = [], soloDavid = false) {
   const c = await cfg(); if (!c) return;
-  for (const p of [...new Set([...(await grupoReclamo(uid)), ...extra])]) {
+  if (!soloDavid) for (const p of [...new Set([...(await grupoReclamo(uid)), ...extra])]) {
     const id = await wa(numDe(c, p), texto(p));
     if (id) await kv.set(["ml", "qmsg", id], 0, { expireIn: 7 * D });
   }
@@ -389,13 +394,16 @@ const venceDe = (d: any) => {
 const fecha = (ms: number) => { const x = new Date(ms - 3 * H); return `${["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][x.getUTCDay()]} ${x.getUTCDate()}/${x.getUTCMonth() + 1} ${String(x.getUTCHours()).padStart(2, "0")}:${String(x.getUTCMinutes()).padStart(2, "0")}`; };
 
 async function avisarReclamo(r: Rec, vence: number) {
+  const grupo = enHorario() && !r.avisado, david = !r.davidAvisado;
+  if (!grupo && !david) return;
   const que = r.devolucion ? "el cliente inició una devolución" : "entró un reclamo";
   await avisarGrupo(r.uid,
     (n) => `Hola ${n}! 💛 Soy el asistente de David. Te aviso que ${que} en la cuenta *${r.nick}* 😟\n📦 Producto: ${r.titulo}\n🧾 Venta: #${r.recurso}\n💬 Motivo: "${r.motivo}"` +
       (vence ? `\n⏳ Hay tiempo para responder hasta: ${fecha(vence)}` : "") +
       `\n¿Le podés dar una miradita cuando puedas? Con un poquito de cariño seguro lo resolvemos y el cliente queda contento 🙌 ¡Gracias!`,
-    `⚠️ ${r.nick}: ${r.devolucion ? "devolución" : "reclamo"} nuevo\n📦 ${r.titulo} · Venta #${r.recurso}\n💬 "${r.motivo}"` + (vence ? `\n⏳ Vence: ${fecha(vence)}` : ""));
-  r.avisado = Date.now();
+    !david ? "" : `⚠️ ${r.nick}: ${r.devolucion ? "devolución" : "reclamo"} nuevo\n📦 ${r.titulo} · Venta #${r.recurso}\n💬 "${r.motivo}"` + (vence ? `\n⏳ Vence: ${fecha(vence)}` : ""), [], !grupo);
+  r.davidAvisado = true;
+  if (grupo) r.avisado = Date.now();
 }
 
 async function reclamos(t: Tok) {
@@ -409,10 +417,10 @@ async function reclamos(t: Tok) {
     const vence = venceDe(d);
     if (!r) {
       r = await infoReclamo(t, d);
-      if (base) { r.avisado = Date.now(); r.med = d.stage === "dispute"; r.atendido = true; }
+      if (base) { r.avisado = Date.now(); r.davidAvisado = true; r.med = d.stage === "dispute"; r.atendido = true; }
       else {
         if (d.stage === "dispute") { r.med = true; await wa(c.david, `🚨 ${t.nick}: el reclamo de la venta #${r.recurso} está en *mediación* con ML\n📦 ${r.titulo}\nConviene mirarlo hoy.`); }
-        if (enHorario()) await avisarReclamo(r, vence);
+        await avisarReclamo(r, vence);
         await anotar(`${t.nick} reclamo nuevo ${r.id}`);
       }
     } else {
@@ -420,7 +428,7 @@ async function reclamos(t: Tok) {
         r.med = true;
         await wa(c.david, `🚨 ${t.nick}: el reclamo de la venta #${r.recurso} pasó a *mediación* con ML\n📦 ${r.titulo}\nConviene mirarlo hoy.`);
       }
-      if (!r.avisado && enHorario()) await avisarReclamo(r, vence);
+      if (!r.avisado || !r.davidAvisado) await avisarReclamo(r, vence);
       if (r.avisado && !r.atendido) {
         const msgs = (await ml(t, `/post-purchase/v1/claims/${d.id}/messages`)).j;
         if (Array.isArray(msgs) && msgs.some((x: any) => x.sender_role === "respondent")) {
@@ -454,18 +462,20 @@ async function postventa(t: Tok) {
     const pack = String(x.resource ?? "").split("/")[2]; if (!pack) continue;
     abiertos.add(pack);
     const k = ["ml", "pv", t.uid, pack];
-    const v = (await kv.get<{ visto: number; avisado?: number }>(k)).value ?? { visto: Date.now() };
-    if (!v.avisado && Date.now() - v.visto >= 2 * H && enHorario()) {
+    const v = (await kv.get<{ visto: number; avisado?: number; d?: number }>(k)).value ?? { visto: Date.now() };
+    if ((!v.avisado && enHorario() || !v.d) && Date.now() - v.visto >= 2 * H) {
       const ms = (await ml(t, `/messages/packs/${pack}/sellers/${t.uid}?tag=post_sale&mark_as_read=false&limit=10`)).j?.messages ?? [];
       const ultimo = ms.filter((m: any) => String(m.from?.user_id) !== t.uid).map((m: any) => m.text).filter(Boolean)[0] ?? "";
       const titulo = (await ml(t, `/orders/${pack}`)).j?.order_items?.[0]?.item?.title ?? (await ml(t, `/packs/${pack}`)).j?.orders?.[0]?.id ?? "su compra";
       const c2 = await cfg();
-      for (const p of c2?.responsables[t.uid] ?? []) {
+      const grupo = !v.avisado && enHorario();
+      for (const p of grupo ? c2?.responsables[t.uid] ?? [] : []) {
         const id = await wa(numDe(c2!, p), `Hola ${p}! 💛 Un cliente de ${t.nick} nos escribió por su compra y quedó esperando una respuesta 🙈\n📦 ${titulo}\n💬 "${corto(ultimo, 250)}"\n¿Le das una manito cuando puedas? Seguro con una respuesta tuya queda re contento 😊 ¡Mil gracias!`);
         if (id) await kv.set(["ml", "qmsg", id], 0, { expireIn: 7 * D });
       }
-      await wa(c.david, `💬 ${t.nick}: mensaje postventa sin responder hace +2 hs\n📦 ${titulo}\n"${corto(ultimo, 200)}"`);
-      v.avisado = Date.now();
+      if (!v.d) await wa(c.david, `💬 ${t.nick}: mensaje postventa sin responder hace +2 hs\n📦 ${titulo}\n"${corto(ultimo, 200)}"`);
+      v.d = Date.now();
+      if (grupo) v.avisado = Date.now();
     }
     await kv.set(k, v, { expireIn: 10 * D });
   }
