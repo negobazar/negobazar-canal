@@ -1,0 +1,12 @@
+name: Bot - chequear tipos
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: bot-ml }
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - run: deno check --unstable-kv --unstable-cron bot/main.ts
