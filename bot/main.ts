@@ -12,6 +12,7 @@
 
 import { CONOCIMIENTO } from "./conocimiento.ts";
 import { remitoPDF, calcular, type DatosRemito } from "./remito.ts";
+import { iniciarML, vueltaML, datosML, quienEs, mensajeEquipo } from "./ml.ts";
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
 const WHAPI = "https://gate.whapi.cloud";
@@ -93,6 +94,7 @@ ${CONOCIMIENTO}`;
 // Modelos "Lite": responden en menos de 1 segundo. Si uno esta saturado, se prueba el siguiente.
 const MODELOS = (Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-flash-lite-latest")
   .split(",").map((x) => x.trim()).filter(Boolean);
+iniciarML({ kv, env, modelos: MODELOS });
 
 async function gemini(historial: { role: string; text: string }[], contexto: string): Promise<string> {
   const contents = historial.map((h) => ({ role: h.role === "bot" ? "model" : "user", parts: [{ text: h.text }] }));
@@ -295,6 +297,7 @@ async function correrSeguimiento() {
     if (hechos.length >= 15) break;
     const chat = x.key[1] as string; const s = x.value;
     if (excluir.has(chat) || !s.ult_cliente) continue;
+    if (await quienEs(chat)) continue;                                  // equipo de ML: no es cliente
     if (!s.ult_nos || s.ult_nos < s.ult_cliente) continue;            // le debemos respuesta: eso no es seguimiento
     if ((await kv.get(["pausa", chat])).value) continue;              // lo está atendiendo una persona
     const toques = (s.toques ?? []).filter((t) => t > ahora - 30 * 24 * H);
@@ -328,6 +331,7 @@ async function resumenSeguimiento() {
 
 try {
   Deno.cron("seguimiento clientes", "5 13-21 * * *", () => correrSeguimiento().then(() => {}));   // 10 a 18:59 hs ARG
+  Deno.cron("ml preguntas y reclamos", "* * * * *", () => vueltaML());
   // Resumen diario apagado a pedido de David (activarlo cuando haya muchos seguimientos):
   // Deno.cron("resumen seguimiento", "45 12 * * *", () => resumenSeguimiento());
 } catch (e) { console.log("cron no disponible", e); }
@@ -342,6 +346,13 @@ async function webhook(req: Request): Promise<Response> {
   for (const m of body?.messages ?? []) {
     const chat: string = m.chat_id ?? "";
     if (!chat.endsWith("@s.whatsapp.net")) continue; // ni grupos, ni canales, ni estados (sin tocar la base)
+    const eq = await quienEs(chat);                  // alguien del equipo (preguntas de ML)
+    if (eq) {
+      if (m.from_me) continue;
+      if ((await kv.get(["visto", m.id])).value) continue;
+      await kv.set(["visto", m.id], 1, { expireIn: 86400000 });
+      if (await mensajeEquipo(eq, m)) continue;
+    }
     const cmd = String(m.text?.body ?? "").trim().toLowerCase();
     // "#bot" (desde el celular de Negobazar, dentro del chat) o "#reiniciar" (desde el cliente):
     // el bot vuelve a atender ese chat y arranca la conversación de cero.
@@ -415,6 +426,7 @@ async function combosLote(max = 12) {
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   if (req.method === "POST" && url.pathname === "/webhook") return webhook(req);
+  if (req.method === "POST" && url.pathname === "/ml/datos") return datosML(req);
   if (url.pathname === "/probar") {
     if (!env("CLAVE_ADMIN") || url.searchParams.get("clave") !== env("CLAVE_ADMIN")) return new Response("no", { status: 403 });
     const chat = "prueba-" + (url.searchParams.get("chat") ?? "1");
@@ -427,7 +439,7 @@ Deno.serve(async (req) => {
     const e = (await kv.get(["ultimo_error"])).value;
     const faltan = ["WHAPI_TOKEN", "GEMINI_API_KEY", "MODO", "AVISO_CHAT"].filter((k) => !env(k));
     return Response.json({ modo: env("MODO", "prueba"), faltan, gemini_key_largo: env("GEMINI_API_KEY").length,
-      gemini_key_empieza: env("GEMINI_API_KEY").slice(0, 4), version: "2026-11-30-catalogo-directo", ultimo_error: e,
+      gemini_key_empieza: env("GEMINI_API_KEY").slice(0, 4), version: "2026-12-06-ml-preguntas", ultimo_error: e,
       seguimiento: { en_seguimiento: (await Array.fromAsync(kv.list({ prefix: ["seg"] }))).length,
         ultimos: ((((await kv.get<string[]>(["seg_log"])).value) ?? []).slice(0, 5)).map((x) => x.split("|").slice(0, 2).join(" toque ")) },
       pausados: (await Array.fromAsync(kv.list({ prefix: ["pausa"] }))).length,
