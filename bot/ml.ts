@@ -9,7 +9,7 @@
 // - Avisos al equipo de 8 a 22 (hora Argentina). Lo de la noche sale a las 8. Las mediaciones le llegan a
 //   David a cualquier hora.
 
-type Cfg = { personas: Record<string, string>; david: string; responsables: Record<string, string[]>; reclamos_todas: string[] };
+type Cfg = { personas: Record<string, string>; david: string; responsables: Record<string, string[]>; reclamos_todas: string[]; prueba?: boolean };
 type Tok = { uid: string; nick: string; token: string; exp: number };
 type Resp = { quien: string; texto: string; t: number };
 type Caso = {
@@ -35,7 +35,9 @@ export function iniciarML(o: { kv: Deno.Kv; env: (k: string, d?: string) => stri
 
 // ---------- utilidades ----------
 const horaAR = () => new Date(Date.now() - 3 * H).getUTCHours();
-const enHorario = () => { const h = horaAR(); return h >= 8 && h < 22; };
+// En modo prueba todo le llega solo a David, a cualquier hora.
+let prueba = true;
+const enHorario = () => { if (prueba) return true; const h = horaAR(); return h >= 8 && h < 22; };
 const chatDe = (n: string) => n.replace(/\D/g, "") + "@s.whatsapp.net";
 const ult10 = (s: string) => s.replace(/\D/g, "").slice(-10);
 const corto = (s: string, n = 300) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -47,6 +49,7 @@ let cfgCache: { t: number; v: Cfg | null } = { t: 0, v: null };
 async function cfg(): Promise<Cfg | null> {
   if (Date.now() - cfgCache.t < M && cfgCache.v) return cfgCache.v;
   cfgCache = { t: Date.now(), v: (await kv.get<Cfg>(["ml", "cfg"])).value };
+  prueba = cfgCache.v?.prueba !== false;
   return cfgCache.v;
 }
 async function tokens(): Promise<Tok[]> {
@@ -75,6 +78,7 @@ async function anotar(que: string) {
 
 // Envía por Whapi (opcionalmente citando un mensaje) y marca el id como enviado por el bot.
 async function wa(numero: string, body: string, quoted?: string): Promise<string> {
+  if (!numero) return "";
   try {
     const r = await fetch(`${WHAPI}/messages/text`, {
       method: "POST",
@@ -89,7 +93,7 @@ async function wa(numero: string, body: string, quoted?: string): Promise<string
     return id;
   } catch (e) { await anotar("whapi error " + String(e)); return ""; }
 }
-const numDe = (c: Cfg, nombre: string) => nombre === "David" ? c.david : c.personas[nombre];
+const numDe = (c: Cfg, nombre: string) => nombre === "David" ? c.david : (prueba ? "" : c.personas[nombre] ?? "");
 
 // ---------- IA ----------
 async function ia(prompt: string): Promise<any> {
@@ -182,7 +186,7 @@ Devolvé JSON: {"sabe": true|false, "respuesta": "texto listo para publicar, o v
   const c = await cfg();
   const caso: Caso = {
     id: q.id, uid: t.uid, nick: t.nick, item: q.item_id, titulo, texto: q.text, creado: Date.now(),
-    aQuien: [...Object.keys(c?.personas ?? {}), "David"], msgs: {}, rec: 0, resp: [],
+    aQuien: [...(prueba ? [] : Object.keys(c?.personas ?? {})), "David"], msgs: {}, rec: 0, resp: [],
   };
   await kv.set(["ml", "q", q.id], caso, { expireIn: 7 * D });
   if (enHorario()) await avisarPregunta(caso);
@@ -333,6 +337,7 @@ async function semilla(t: Tok) {
 // ---------- reclamos ----------
 async function grupoReclamo(uid: string): Promise<string[]> {
   const c = await cfg(); if (!c) return [];
+  if (prueba) return [];
   return [...new Set([...(c.responsables[uid] ?? []), ...(c.reclamos_todas ?? [])])];
 }
 async function avisarGrupo(uid: string, texto: (nombre: string) => string, david: string, extra: string[] = []) {
@@ -498,7 +503,7 @@ export async function datosML(req: Request): Promise<Response> {
   for await (const _ of kv.list({ prefix: ["ml", "sola"] })) solas++;
   for await (const _ of kv.list({ prefix: ["ml", "c"] })) reclamosN++;
   return Response.json({
-    ok: true, cuentas: (await tokens()).map((t) => t.nick), abiertas, aprendidas, respondidas_solas: solas, reclamos: reclamosN,
+    ok: true, prueba, cuentas: (await tokens()).map((t) => t.nick), abiertas, aprendidas, respondidas_solas: solas, reclamos: reclamosN,
     ultimas_solas: (await Array.fromAsync(kv.list<any>({ prefix: ["ml", "sola"] }))).slice(-10).map((x) => `${x.value.nick} | ${corto(x.value.q, 80)} → ${corto(x.value.a, 120)}`),
     log: (await kv.get(["ml", "log"])).value,
   });
