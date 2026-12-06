@@ -153,10 +153,10 @@ async function datosItem(t: Tok, item: string): Promise<{ titulo: string; ficha:
 }
 
 // ---------- preguntas ----------
-async function nuevaPregunta(t: Tok, q: any) {
-  await kv.set(["ml", "vistaq", q.id], 1, { expireIn: 30 * D });
+async function nuevaPregunta(t: Tok, q: any, sim = false) {
+  if (!sim) await kv.set(["ml", "vistaq", q.id], 1, { expireIn: 30 * D });
   const edad = Date.now() - new Date(q.date_created).getTime();
-  if (q.deleted_from_listing || q.hold || edad > 4 * D) return;
+  if (!sim && (q.deleted_from_listing || q.hold || edad > 4 * D)) return;
   const { titulo, ficha } = await datosItem(t, q.item_id);
   const ej = await similares(q.text, titulo, q.item_id);
   const ejemplos = ej.map((e) => `- [${e.t}] P: "${e.q}" → R: "${e.a}"`).join("\n") || "(ninguna)";
@@ -174,7 +174,12 @@ ${ejemplos}
 PREGUNTA DEL COMPRADOR: "${q.text}"
 
 Devolvé JSON: {"sabe": true|false, "respuesta": "texto listo para publicar, o vacío"}`);
-  if (r?.sabe === true && typeof r.respuesta === "string" && r.respuesta.trim().length > 3) {
+  if (sim && r?.sabe === true) {
+    const c0 = await cfg();
+    if (c0) await wa(c0.david, `🧪 PRUEBA (${t.nick})\n💬 "${q.text}"\n🤖 Esta la respondería solo, así:\n"${r.respuesta}"`);
+    return;
+  }
+  if (!sim && r?.sabe === true && typeof r.respuesta === "string" && r.respuesta.trim().length > 3) {
     const p = await ml(t, `/answers`, { method: "POST", body: JSON.stringify({ question_id: q.id, text: r.respuesta.trim().slice(0, 1900) }) });
     if (p.ok) {
       await anotar(`${t.nick} respondida sola: ${corto(q.text, 60)} → ${corto(r.respuesta, 80)}`);
@@ -234,6 +239,7 @@ Elegí la mejor (la más correcta y completa; si se complementan podés combinar
 ${REGLAS_ML}
 Devolvé JSON: {"respuesta": "..."}`);
   const final = (typeof r?.respuesta === "string" && r.respuesta.trim()) ? r.respuesta.trim() : caso.resp[0].texto;
+  if (caso.id < 0) return cerrar(caso, "", "(PRUEBA: no se publicó nada en ML) con este texto:\n" + final);
   const p = await ml(t, `/answers`, { method: "POST", body: JSON.stringify({ question_id: caso.id, text: final.slice(0, 1900) }) });
   if (p.ok) { await anotar(`${caso.nick} publicada (equipo)`); return cerrar(caso, final, "con la ayuda del equipo"); }
   await anotar(`${caso.nick} error al publicar ${p.status} ${JSON.stringify(p.j).slice(0, 100)}`);
@@ -248,7 +254,7 @@ Devolvé JSON: {"respuesta": "..."}`);
 async function seguirPregunta(t: Tok, caso: Caso, sinResponder: Set<number>) {
   const ahora = Date.now();
   if (!caso.avisado) { if (enHorario()) await avisarPregunta(caso); return; }
-  if (!sinResponder.has(caso.id)) {
+  if (caso.id > 0 && !sinResponder.has(caso.id)) {
     const q = (await ml(t, `/questions/${caso.id}?api_version=4`)).j;
     if (q?.status === "ANSWERED") return cerrar(caso, q?.answer?.text ?? "", "directo en ML");
     if (q?.status && q.status !== "UNANSWERED") { caso.cerrado = true; await kv.set(["ml", "q", caso.id], caso, { expireIn: 2 * D }); return; }
@@ -497,6 +503,10 @@ export async function datosML(req: Request): Promise<Response> {
     await kv.set(["ml", "tok", String(x.uid)], { uid: String(x.uid), nick: x.nick, token: x.token, exp: Date.now() + (Number(x.expires_in ?? 21600) - 600) * 1000 });
   }
   if (b.cfg?.personas) { await kv.set(["ml", "cfg"], b.cfg); cfgCache = { t: 0, v: null }; }
+  for (const s of b.simular ?? []) {
+    const t = (await tokens()).find((x) => x.uid === String(s.uid));
+    if (t) await nuevaPregunta(t, { id: -Date.now() - Math.floor(Math.random() * 1000), item_id: s.item_id, text: s.texto, date_created: new Date().toISOString() }, true);
+  }
   let abiertas = 0, aprendidas = 0, solas = 0, reclamosN = 0;
   for await (const x of kv.list<Caso>({ prefix: ["ml", "q"] })) if (!x.value.cerrado) abiertas++;
   for await (const _ of kv.list({ prefix: ["ml", "apr"] })) aprendidas++;
