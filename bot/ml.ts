@@ -530,6 +530,7 @@ export async function datosML(req: Request): Promise<Response> {
     const t = (await tokens()).find((x) => x.uid === String(s.uid));
     if (t) await nuevaPregunta(t, { id: -Date.now() - Math.floor(Math.random() * 1000), item_id: s.item_id, text: s.texto, date_created: new Date().toISOString() }, true);
   }
+  await cfg();
   let abiertas = 0, aprendidas = 0, solas = 0, reclamosN = 0;
   for await (const x of kv.list<Caso>({ prefix: ["ml", "q"] })) if (!x.value.cerrado) abiertas++;
   for await (const _ of kv.list({ prefix: ["ml", "apr"] })) aprendidas++;
