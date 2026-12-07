@@ -370,7 +370,12 @@ Devolvé JSON: {"mensaje": "..."}`);
   const msg = (typeof r?.mensaje === "string" && r.mensaje.trim()) ? r.mensaje.trim() : texto;
   let ok = false, err = "";
   if (t && pv.buyer) {
-    const p = await ml(t, `/messages/packs/${pv.pack}/sellers/${pv.uid}?tag=post_sale`, { method: "POST", body: JSON.stringify({ from: { user_id: pv.uid }, to: { user_id: pv.buyer }, text: msg.slice(0, 350) }) });
+    const enviar = (pack: string) => ml(t, `/messages/packs/${pack}/sellers/${pv.uid}?tag=post_sale`, { method: "POST", body: JSON.stringify({ from: { user_id: pv.uid }, to: { user_id: pv.buyer }, text: msg.slice(0, 350) }) });
+    let p = await enviar(pv.pack);
+    if (!p.ok && JSON.stringify(p.j).includes("order_belong_pack")) {      // era una orden dentro de un pack
+      const pk = (await ml(t, `/orders/${pv.pack}`)).j?.pack_id;
+      if (pk) p = await enviar(String(pk));
+    }
     ok = p.ok; err = `${p.status} ${JSON.stringify(p.j).slice(0, 120)}`;
   }
   await kv.delete(["ml", "pvult", quien]);
