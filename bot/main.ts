@@ -12,7 +12,7 @@
 
 import { CONOCIMIENTO } from "./conocimiento.ts";
 import { remitoPDF, calcular, type DatosRemito } from "./remito.ts";
-import { iniciarML, vueltaML, datosML, quienEs, mensajeEquipo } from "./ml.ts";
+import { iniciarML, vueltaML, datosML, tokenML, quienEs, mensajeEquipo } from "./ml.ts";
 
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
 const WHAPI = "https://gate.whapi.cloud";
@@ -427,6 +427,7 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   if (req.method === "POST" && url.pathname === "/webhook") return webhook(req);
   if (req.method === "POST" && url.pathname === "/ml/datos") return datosML(req);
+  if (req.method === "GET" && url.pathname === "/ml/token") return tokenML(req);
   if (url.pathname === "/probar") {
     if (!env("CLAVE_ADMIN") || url.searchParams.get("clave") !== env("CLAVE_ADMIN")) return new Response("no", { status: 403 });
     const chat = "prueba-" + (url.searchParams.get("chat") ?? "1");

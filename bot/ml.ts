@@ -561,6 +561,7 @@ export async function vueltaML() {
   const lock = await kv.atomic().check({ key: ["ml", "lock"], versionstamp: null }).set(["ml", "lock"], 1, { expireIn: 55000 }).commit();
   if (!lock.ok) return;
   try {
+    await refrescar().catch((e) => anotar("refrescar " + e));
     const ts = await tokens();
     if (!ts.length) return;
     const min = new Date().getUTCMinutes();
@@ -579,6 +580,42 @@ export async function vueltaML() {
   finally { await kv.delete(["ml", "lock"]); }
 }
 
+// ---------- el bot renueva solo los tokens de ML (GitHub no es confiable para esto) ----------
+const APP_ID = "2405638073930826";
+async function refrescar() {
+  const cs = (await kv.get<string>(["ml", "cs"])).value; if (!cs) return;
+  for await (const x of kv.list<{ uid: string; nick: string; rt: string }>({ prefix: ["ml", "rt"] })) {
+    const t = (await kv.get<Tok>(["ml", "tok", x.value.uid])).value;
+    if (t && t.exp - Date.now() > 90 * M) continue;                       // todavía le queda más de 1:30 h
+    const r = await fetch(`${API}/oauth/token`, {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", client_id: APP_ID, client_secret: cs, refresh_token: x.value.rt }),
+      signal: AbortSignal.timeout(20000),
+    }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!j?.access_token) {
+      await anotar(`${x.value.nick} no pude renovar token ${JSON.stringify(j).slice(0, 80)}`);
+      if (!(await kv.get(["ml", "avisotok", x.value.uid])).value) {
+        await kv.set(["ml", "avisotok", x.value.uid], 1, { expireIn: 12 * H });
+        const c = await cfg(); if (c) await wa(c.david, `⚠️ No pude renovar el acceso a Mercado Libre de ${x.value.nick}. Avisale a Claude.`);
+      }
+      continue;
+    }
+    await kv.set(["ml", "tok", x.value.uid], { uid: x.value.uid, nick: x.value.nick, token: j.access_token, exp: Date.now() + (Number(j.expires_in ?? 21600) - 600) * 1000 });
+    if (j.refresh_token) await kv.set(["ml", "rt", x.value.uid], { ...x.value, rt: j.refresh_token });
+  }
+}
+// GitHub pide acá el token vigente en vez de renovarlo (así no se pisan).
+export async function tokenML(req: Request): Promise<Response> {
+  const h = await sha(req.headers.get("x-clave") ?? "");
+  if (h !== (await kv.get<string>(["ml", "clave"])).value) return new Response("no", { status: 403 });
+  const uid = new URL(req.url).searchParams.get("uid") ?? "";
+  await refrescar().catch(() => {});
+  const t = (await kv.get<Tok>(["ml", "tok", uid])).value;
+  if (!t || t.exp < Date.now() + 10 * M) return new Response("sin token", { status: 404 });
+  return Response.json({ uid: t.uid, nick: t.nick, token: t.token, exp: t.exp });
+}
+
 // ---------- datos que manda el repo privado ----------
 async function sha(s: string) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -595,6 +632,8 @@ export async function datosML(req: Request): Promise<Response> {
     if (!x.uid || !x.token) continue;
     await kv.set(["ml", "tok", String(x.uid)], { uid: String(x.uid), nick: x.nick, token: x.token, exp: Date.now() + (Number(x.expires_in ?? 21600) - 600) * 1000 });
   }
+  for (const x of b.refresh ?? []) if (x.uid && x.rt) await kv.set(["ml", "rt", String(x.uid)], { uid: String(x.uid), nick: x.nick, rt: x.rt });
+  if (typeof b.cs === "string" && b.cs.length > 10) await kv.set(["ml", "cs"], b.cs);
   if (b.cfg?.personas) { await kv.set(["ml", "cfg"], b.cfg); cfgCache = { t: 0, v: null }; }
   if (Array.isArray(b.programar) && b.programar.length) await kv.set(["ml", "prog"], b.programar);
   for (const s of b.simular ?? []) {
