@@ -184,6 +184,12 @@ Devolvé JSON: {"sabe": true|false, "respuesta": "texto listo para publicar, o v
     if (p.ok) {
       await anotar(`${t.nick} respondida sola: ${corto(q.text, 60)} → ${corto(r.respuesta, 80)}`);
       await kv.set(["ml", "sola", q.id], { nick: t.nick, titulo, q: q.text, a: r.respuesta, t: Date.now() }, { expireIn: 30 * D });
+      const c1 = await cfg();
+      for (const quien of ["David", "Norma"]) {
+        const num = c1 ? numDe(c1, quien) : ""; if (!num) continue;
+        const id = await wa(num, `🤖 Respondí sola · *${t.nick}*\n📦 ${titulo}\n💬 "${corto(q.text, 300)}"\n✅ "${corto(r.respuesta, 500)}"\n\nSi no está bien, respondé este mensaje con la respuesta correcta y aprendo para la próxima ✍️`);
+        if (id) await kv.set(["ml", "solamsg", id], { id: q.id, uid: t.uid, item: q.item_id, texto: q.text, titulo }, { expireIn: 14 * D });
+      }
       return;
     }
     await anotar(`${t.nick} no se pudo publicar ${p.status} ${JSON.stringify(p.j).slice(0, 80)}`);
@@ -301,6 +307,20 @@ export async function quienEs(chat: string): Promise<string | null> {
 export async function mensajeEquipo(quien: string, m: any): Promise<boolean> {
   const texto: string = (m.text?.body ?? "").trim();
   const citado: string = m.context?.quoted_id ?? m.context?.id ?? "";
+  const c0 = await cfg();
+  if (citado) {
+    const sola = (await kv.get<any>(["ml", "solamsg", citado])).value;
+    if (sola) {
+      if (texto && c0) {
+        await aprender({ id: sola.id, uid: sola.uid, item: sola.item, texto: sola.texto, titulo: sola.titulo }, texto);
+        await wa(numDe(c0, quien), "Anotado ✍️ La próxima vez respondo así. (La que ya publiqué en ML no se puede editar.)", m.id);
+        await anotar(`corrección de ${quien}: ${corto(texto, 60)}`);
+      }
+      return true;
+    }
+    const pv = (await kv.get<Pv>(["ml", "pvmsg", citado])).value;
+    if (pv) return await responderPostventa(quien, pv, texto, m.id);
+  }
   let id: number | null = citado ? (await kv.get<number>(["ml", "qmsg", citado])).value : null;
   if (citado && id === 0) return quien !== "David";           // citó un aviso de reclamo/postventa: nada que hacer
   let caso: Caso | null = id ? (await kv.get<Caso>(["ml", "q", id])).value : null;
@@ -313,11 +333,12 @@ export async function mensajeEquipo(quien: string, m: any): Promise<boolean> {
     caso = mejor;
   }
   if (!caso || caso.cerrado) {
-    if (quien === "David") return false;
-    const c0 = await cfg();
+    // ¿responde a un aviso de postventa de las últimas 24 hs sin citarlo?
+    const pv = (await kv.get<Pv & { t: number }>(["ml", "pvult", quien])).value;
+    if (pv && texto && Date.now() - pv.t < D) return await responderPostventa(quien, pv, texto, m.id);
     if (c0 && texto && !(await kv.get(["ml", "sinpend", quien])).value) {
       await kv.set(["ml", "sinpend", quien], 1, { expireIn: 30 * M });
-      await wa(numDe(c0, quien), "¡Hola! 😊 Por ahora no tengo ninguna pregunta pendiente para vos. Si es por otra cosa, consultale a David 🙌", m.id);
+      await wa(numDe(c0, quien), "¡Hola! 😊 Por ahora no tengo nada pendiente para vos. Yo me encargo de las preguntas, reclamos y mensajes de clientes de Mercado Libre: cuando te mande un aviso, respondeme ese mensaje y lo resuelvo 🙌", m.id);
     }
     return true;
   }
@@ -328,6 +349,33 @@ export async function mensajeEquipo(quien: string, m: any): Promise<boolean> {
   const c = await cfg();
   if (c) await wa(numDe(c, quien), "¡Gracias! 🙌 Ya la publico.", m.id);
   await anotar(`${caso.nick} respuesta de ${quien}`);
+  return true;
+}
+
+// ---------- postventa: responder al cliente lo que dice el equipo ----------
+type Pv = { uid: string; nick: string; pack: string; buyer: string; ultimo: string; titulo: string };
+async function guardarPv(id: string, quien: string, pv: Pv) {
+  await kv.set(["ml", "qmsg", id], 0, { expireIn: 7 * D });
+  await kv.set(["ml", "pvmsg", id], pv, { expireIn: 7 * D });
+  await kv.set(["ml", "pvult", quien], { ...pv, t: Date.now() }, { expireIn: D });
+}
+async function responderPostventa(quien: string, pv: Pv, texto: string, mid: string): Promise<boolean> {
+  const c = await cfg(); if (!c || !texto) return true;
+  const t = (await tokens()).find((x) => x.uid === pv.uid);
+  const r = await ia(`Sos del equipo de la tienda "${pv.nick}" en Mercado Libre. Un comprador escribió por su compra (${pv.titulo}): "${pv.ultimo}".
+Tu compañero te pidió que le respondas esto: "${texto}".
+Escribí el mensaje para el comprador: cordial, cortito, rioplatense, con el mismo contenido, sin agregar promesas ni datos nuevos.
+${REGLAS_ML}
+Devolvé JSON: {"mensaje": "..."}`);
+  const msg = (typeof r?.mensaje === "string" && r.mensaje.trim()) ? r.mensaje.trim() : texto;
+  let ok = false, err = "";
+  if (t && pv.buyer) {
+    const p = await ml(t, `/messages/packs/${pv.pack}/sellers/${pv.uid}?tag=post_sale`, { method: "POST", body: JSON.stringify({ from: { user_id: pv.uid }, to: { user_id: pv.buyer }, text: msg.slice(0, 350) }) });
+    ok = p.ok; err = `${p.status} ${JSON.stringify(p.j).slice(0, 120)}`;
+  }
+  await kv.delete(["ml", "pvult", quien]);
+  await wa(numDe(c, quien), ok ? `✅ Listo, le escribí al cliente de ${pv.nick}:\n"${msg}"` : `⚠️ No pude mandarle el mensaje al cliente de ${pv.nick} (ML no me dejó). Respondele directo en ML porfa 🙏`, mid);
+  await anotar(`postventa ${pv.nick} ${ok ? "respondida" : "error " + err}`);
   return true;
 }
 
@@ -468,15 +516,20 @@ async function postventa(t: Tok) {
     const v = (await kv.get<{ visto: number; avisado?: number; d?: number }>(k)).value ?? { visto: Date.now() };
     if ((!v.avisado && enHorario() || !v.d) && Date.now() - v.visto >= 2 * H) {
       const ms = (await ml(t, `/messages/packs/${pack}/sellers/${t.uid}?tag=post_sale&mark_as_read=false&limit=10`)).j?.messages ?? [];
-      const ultimo = ms.filter((m: any) => String(m.from?.user_id) !== t.uid).map((m: any) => m.text).filter(Boolean)[0] ?? "";
+      const delCliente = ms.filter((m: any) => String(m.from?.user_id) !== t.uid);
+      const ultimo = delCliente.map((m: any) => m.text).filter(Boolean)[0] ?? "";
+      const buyer = String(delCliente[0]?.from?.user_id ?? "");
       const titulo = (await ml(t, `/orders/${pack}`)).j?.order_items?.[0]?.item?.title ?? (await ml(t, `/packs/${pack}`)).j?.orders?.[0]?.id ?? "su compra";
       const c2 = await cfg();
       const grupo = !v.avisado && enHorario();
       for (const p of grupo ? c2?.responsables[t.uid] ?? [] : []) {
-        const id = await wa(numDe(c2!, p), `Hola ${p}! 💛 Un cliente de ${t.nick} nos escribió por su compra y quedó esperando una respuesta 🙈\n📦 ${titulo}\n💬 "${corto(ultimo, 250)}"\n¿Le das una manito cuando puedas? Seguro con una respuesta tuya queda re contento 😊 ¡Mil gracias!`);
-        if (id) await kv.set(["ml", "qmsg", id], 0, { expireIn: 7 * D });
+        const id = await wa(numDe(c2!, p), `Hola ${p}! 💛 Un cliente de ${t.nick} nos escribió por su compra y quedó esperando una respuesta 🙈\n📦 ${titulo}\n💬 "${corto(ultimo, 250)}"\n¿Le das una manito cuando puedas? Podés responderle en ML, o contestarme este mensaje con lo que le digo y se lo mando yo 😊 ¡Mil gracias!`);
+        if (id) await guardarPv(id, p, { uid: t.uid, nick: t.nick, pack, buyer, ultimo, titulo });
       }
-      if (!v.d) await wa(c.david, `💬 ${t.nick}: mensaje postventa sin responder hace +2 hs\n📦 ${titulo}\n"${corto(ultimo, 200)}"`);
+      if (!v.d) {
+        const id = await wa(c.david, `💬 ${t.nick}: mensaje postventa sin responder hace +2 hs\n📦 ${titulo}\n"${corto(ultimo, 200)}"\nRespondeme este mensaje con lo que le digo y se lo mando.`);
+        if (id) await guardarPv(id, "David", { uid: t.uid, nick: t.nick, pack, buyer, ultimo, titulo });
+      }
       v.d = Date.now();
       if (grupo) v.avisado = Date.now();
     }
