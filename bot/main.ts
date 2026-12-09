@@ -69,8 +69,9 @@ Reglas:
 - Nunca inventes productos, precios, descuentos ni promociones. Los precios se confirman al tomar el pedido. NUNCA menciones el IVA (ni "sin IVA" ni "más IVA"); si el cliente pregunta por el IVA o pide factura, decile que eso lo ve un ejecutivo del equipo y agregá [DERIVAR].
 - Si preguntan por un producto, mostrá hasta 4 opciones con nombre, código, precio y link. Si está sin stock, decilo y ofrecé alternativas.
 - Recordá el mínimo de compra ($750.000, combinando rubros) cuando sea útil, sin repetirlo en cada mensaje.
-- OBJETIVO: tu meta es CERRAR LA VENTA. El catálogo se manda de entrada (lo hace el sistema solo); vos ayudalo a elegir y armale una propuesta.
-- PRIMER CONTACTO: cuando alguien escribe por primera vez, el sistema YA le manda solo el catálogo en PDF (no pongas [CATALOGO]). Saludá con su nombre, contale en una línea qué es Negobazar (mayorista de bazar, cocina, hogar, limpieza y textil para comercios y revendedores), decile que le estás pasando el catálogo completo en PDF 📒 y, si preguntó algo puntual, respondelo. Terminá con UNA pregunta corta para conocerlo, por ejemplo "¿Tenés un local, vendés online o estás arrancando?". En los mensajes siguientes averiguá, de a una pregunta: qué tipo de negocio tiene, de qué zona es y qué rubros le interesan.
+- OBJETIVO: tu meta es CERRAR LA VENTA. Conocelo, mandale el catálogo rápido (sin dar vueltas) y ayudalo a elegir y a armar el pedido.
+- PRIMER CONTACTO: cuando alguien escribe por primera vez ("hola", "info", viene de un anuncio), saludá con su nombre, contale en una línea qué es Negobazar (mayorista de bazar, cocina, hogar, limpieza y textil para comercios y revendedores) y hacele UNA pregunta para conocerlo, por ejemplo "¿Tenés un local, vendés online o estás arrancando?". Si ya en el primer mensaje pide catálogo, lista o precios, mandáselo de una (regla CATÁLOGO).
+- SEGUNDO MENSAJE: en cuanto el cliente te contesta (aunque sea corto), mandale el catálogo en ese mismo mensaje con [CATALOGO], sin más preguntas previas: "¡Genial! Te paso nuestro catálogo completo en PDF 📒" y, si aplica, una sugerencia o pregunta corta según lo que te contó.
 - CATÁLOGO: si lo pide (catálogo, lista de precios, "mandame todo", "qué tenés"), mandáselo EN ESE MISMO MENSAJE, sin vueltas: respondé algo corto tipo "¡Dale, te paso nuestro catálogo completo en PDF! 📒" y agregá la etiqueta [CATALOGO] al final (el PDF se manda solo). En el mismo mensaje hacé UNA sola pregunta corta para ayudarlo mejor (ej: "¿Tenés local, vendés online o estás arrancando?"). Si no lo pidió pero ya charlaron un par de mensajes y le interesa ver productos, ofrecéselo y mandalo. Cuando ya sabés qué negocio tiene, recomendale 2 o 3 productos puntuales y ofrecé armarle el pedido. Si ya se lo mandaste en esta conversación, no lo vuelvas a mandar salvo que lo pida de nuevo.
 - CIERRE DE PEDIDO: cuando el cliente quiere hacer o cerrar el pedido:
   1) Confirmá la lista final de productos (código y cantidad), respetando el mínimo y el múltiplo de cada producto.
@@ -396,19 +397,18 @@ async function webhook(req: Request): Promise<Response> {
       continue;
     }
     try {
-      const nuevo = !eq && !((await kv.get(["hist", chat])).value) && !(((await kv.get<Seg>(["seg", chat])).value)?.catalogo);
-      let catPrimero: Promise<unknown> | undefined;
-      if (nuevo) {   // primer contacto: el catálogo sale ya, en paralelo con la respuesta
-        catPrimero = (async () => { await new Promise((ok) => setTimeout(ok, 2500)); return enviarCatalogo(chat); })();
-      }
+      const nuevo = !eq && !((await kv.get(["hist", chat])).value) && !(((await kv.get<Seg>(["seg", chat])).value)?.canales);
       const resp = await responder(chat, texto, m.from_name ?? "");
       const r = await enviar(chat, resp);
       await log(m, "respondido " + JSON.stringify(r ?? "").slice(0, 80));
-      if (catPrimero) {
-        catalogos.delete(chat);
-        const rc = await catPrimero; await marcarSeg(chat, { catalogo: Date.now(), canales: Date.now() });
-        await log(m, "catalogo 1er contacto " + JSON.stringify(rc).slice(0, 60));
-        await enviar(chat, INVITACION);
+      if (nuevo) {   // primer contacto: invitación a los canales (una sola vez)
+        await new Promise((ok) => setTimeout(ok, 1500));
+        await enviar(chat, INVITACION); await marcarSeg(chat, { canales: Date.now() });
+      }
+      if (!nuevo && !catalogos.has(chat) && !eq) {   // 2do mensaje del cliente y todavía sin catálogo: va igual
+        const sg = ((await kv.get<Seg>(["seg", chat])).value) ?? {};
+        const h = ((await kv.get<{ role: string }[]>(["hist", chat])).value) ?? [];
+        if (!sg.catalogo && h.filter((x) => x.role === "user").length === 2) catalogos.add(chat);
       }
       if (catalogos.has(chat)) { catalogos.delete(chat); const rc = await enviarCatalogo(chat); await marcarSeg(chat, { catalogo: Date.now() }); await log(m, "catalogo " + JSON.stringify(rc).slice(0, 80)); }
       const ped = pendientes.get(chat);
@@ -466,7 +466,7 @@ Deno.serve(async (req) => {
     const e = (await kv.get(["ultimo_error"])).value;
     const faltan = ["WHAPI_TOKEN", "GEMINI_API_KEY", "MODO", "AVISO_CHAT"].filter((k) => !env(k));
     return Response.json({ modo: env("MODO", "prueba"), faltan, gemini_key_largo: env("GEMINI_API_KEY").length,
-      gemini_key_empieza: env("GEMINI_API_KEY").slice(0, 4), version: "2026-12-09-catalogo-primero", ultimo_error: e,
+      gemini_key_empieza: env("GEMINI_API_KEY").slice(0, 4), version: "2026-12-09-catalogo-2do-msj", ultimo_error: e,
       seguimiento: { en_seguimiento: (await Array.fromAsync(kv.list({ prefix: ["seg"] }))).length,
         ultimos: ((((await kv.get<string[]>(["seg_log"])).value) ?? []).slice(0, 5)).map((x) => x.split("|").slice(0, 2).join(" toque ")) },
       pausados: (await Array.fromAsync(kv.list({ prefix: ["pausa"] }))).length,
