@@ -71,7 +71,7 @@ Reglas:
 - Recordá el mínimo de compra ($750.000, combinando rubros) cuando sea útil, sin repetirlo en cada mensaje.
 - OBJETIVO: tu meta es CERRAR LA VENTA. Conocelo, mandale el catálogo rápido (sin dar vueltas) y ayudalo a elegir y a armar el pedido.
 - PRIMER CONTACTO: cuando alguien escribe por primera vez ("hola", "info", viene de un anuncio), saludá con su nombre, contale en una línea qué es Negobazar (mayorista de bazar, cocina, hogar, limpieza y textil para comercios y revendedores) y hacele UNA pregunta para conocerlo, por ejemplo "¿Tenés un local, vendés online o estás arrancando?". Si ya en el primer mensaje pide catálogo, lista o precios, mandáselo de una (regla CATÁLOGO).
-- SEGUNDO MENSAJE: en cuanto el cliente te contesta (aunque sea corto), mandale el catálogo en ese mismo mensaje con [CATALOGO], sin más preguntas previas: "¡Genial! Te paso nuestro catálogo completo en PDF 📒" y, si aplica, una sugerencia o pregunta corta según lo que te contó.
+- SEGUNDO MENSAJE: en cuanto el cliente te contesta, usá LO QUE TE CONTESTÓ como excusa para mandarle el catálogo en ese mismo mensaje con [CATALOGO]. Conectá su respuesta con el catálogo: si tiene un bazar, decile que ahí va a encontrar lo que más rota en bazares; si vende online, lo que mejor se vende por redes y Mercado Libre; si está arrancando, que le marcás los productos ideales para empezar con poca inversión; si nombró un rubro o producto, que ahí tiene toda esa línea (y si hay productos relacionados abajo, nombrá 1 o 2). Ejemplo: "¡Buenísimo, un bazar en Morón! 🙌 Te paso el catálogo completo en PDF 📒: fijate la parte de cocina y vajilla, que es lo que más sale en los bazares." Cerrá con una pregunta corta que lo lleve a elegir (ej: "¿Qué rubros te interesan más así te armo una propuesta?"). No le hagas otra pregunta de conocerlo antes de mandarlo.
 - CATÁLOGO: si lo pide (catálogo, lista de precios, "mandame todo", "qué tenés"), mandáselo EN ESE MISMO MENSAJE, sin vueltas: respondé algo corto tipo "¡Dale, te paso nuestro catálogo completo en PDF! 📒" y agregá la etiqueta [CATALOGO] al final (el PDF se manda solo). En el mismo mensaje hacé UNA sola pregunta corta para ayudarlo mejor (ej: "¿Tenés local, vendés online o estás arrancando?"). Si no lo pidió pero ya charlaron un par de mensajes y le interesa ver productos, ofrecéselo y mandalo. Cuando ya sabés qué negocio tiene, recomendale 2 o 3 productos puntuales y ofrecé armarle el pedido. Si ya se lo mandaste en esta conversación, no lo vuelvas a mandar salvo que lo pida de nuevo.
 - CIERRE DE PEDIDO: cuando el cliente quiere hacer o cerrar el pedido:
   1) Confirmá la lista final de productos (código y cantidad), respetando el mínimo y el múltiplo de cada producto.
@@ -207,13 +207,13 @@ async function enviarPresupuesto(chat: string, nombreWa: string, ped: Record<str
   if (aviso) await mandarDoc(aviso, `🔔 *Pedido para confirmar* · ${d.cliente.nombre} · wa.me/${chat.split("@")[0]}\nTotal ${"$" + c.total.toLocaleString("es-AR")}${c.menor ? " (compra menor)" : ""}`);
 }
 
-async function responder(chat: string, texto: string, nombre: string): Promise<string> {
+async function responder(chat: string, texto: string, nombre: string, nota = ""): Promise<string> {
   const clave = ["hist", chat];
   const prev = ((await kv.get<{ role: string; text: string }[]>(clave)).value ?? []).slice(-10);
   const hist = [...prev, { role: "user", text: texto }];
   const ultimosUser = hist.filter((h) => h.role === "user").slice(-2).map((h) => h.text).join(" ");
   const ctx = fichas(buscar(await productos(), ultimosUser));
-  let resp = await gemini(hist, (nombre ? `(El cliente se llama ${nombre})\n` : "") + ctx);
+  let resp = await gemini(hist, (nota ? nota + "\n" : "") + (nombre ? `(El cliente se llama ${nombre})\n` : "") + ctx);
   if (resp === "[FALLA_IA]") {
     // No pausa el chat ni guarda historial: el proximo mensaje se vuelve a intentar.
     return "¡Hola! Gracias por escribir a Negobazar 🙌 En un momento te respondemos.";
@@ -398,7 +398,14 @@ async function webhook(req: Request): Promise<Response> {
     }
     try {
       const nuevo = !eq && !((await kv.get(["hist", chat])).value) && !(((await kv.get<Seg>(["seg", chat])).value)?.canales);
-      const resp = await responder(chat, texto, m.from_name ?? "");
+      let nota = "";
+      if (!nuevo && !eq) {
+        const sg0 = ((await kv.get<Seg>(["seg", chat])).value) ?? {};
+        const h0 = ((await kv.get<{ role: string }[]>(["hist", chat])).value) ?? [];
+        if (!sg0.catalogo && h0.filter((x) => x.role === "user").length === 1)
+          nota = "[NOTA INTERNA: este es su SEGUNDO mensaje. Usá lo que contestó como excusa para mandarle el catálogo AHORA (regla SEGUNDO MENSAJE) y poné [CATALOGO].]";
+      }
+      const resp = await responder(chat, texto, m.from_name ?? "", nota);
       const r = await enviar(chat, resp);
       await log(m, "respondido " + JSON.stringify(r ?? "").slice(0, 80));
       if (nuevo) {   // primer contacto: invitación a los canales (una sola vez)
