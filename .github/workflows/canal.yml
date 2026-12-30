@@ -119,6 +119,7 @@ jobs:
 
   redes-1:
     needs: espera-2
+    if: false   # 30/12/2026 David pidio desactivar las publicaciones automaticas en IG/FB de Negobazar
     runs-on: ubuntu-latest
     timeout-minutes: 358
     permissions:
@@ -140,7 +141,7 @@ jobs:
 
   redes-2:
     needs: redes-1
-    if: always()
+    if: false   # 30/12/2026 desactivado (IG/FB Negobazar)
     runs-on: ubuntu-latest
     timeout-minutes: 358
     permissions:
